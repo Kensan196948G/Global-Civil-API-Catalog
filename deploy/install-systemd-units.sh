@@ -19,6 +19,8 @@
 #   global-civil-api-catalog-monitor.timer      上記の5分間隔実行
 #   global-civil-api-catalog-watchdog.service   監視自体の死活監視（dead man's switch）
 #   global-civil-api-catalog-watchdog.timer     上記の15分間隔実行
+#   global-civil-api-catalog-restore-drill.service  月次復元訓練（スクラッチDB）
+#   global-civil-api-catalog-restore-drill.timer    上記の月次実行（毎月1日 04:30 JST）
 #   global-civil-api-catalog-alert@.service     OnFailure= から起動される通知用テンプレート
 #
 # 通知先は ~/.config/global-civil-api-catalog/monitor.conf（任意）に置く。
@@ -48,6 +50,8 @@ UNITS=(
   global-civil-api-catalog-monitor.timer
   global-civil-api-catalog-watchdog.service
   global-civil-api-catalog-watchdog.timer
+  global-civil-api-catalog-restore-drill.service
+  global-civil-api-catalog-restore-drill.timer
 )
 
 # 配置のみ行うテンプレート unit。enable しない（OnFailure= が都度起動する）。
@@ -57,7 +61,7 @@ TEMPLATES=(
 
 ALL_UNITS=("${UNITS[@]}" "${TEMPLATES[@]}")
 
-usage() { sed -n '2,32p' "${BASH_SOURCE[0]}"; }
+usage() { sed -n '2,34p' "${BASH_SOURCE[0]}"; }
 
 status() {
   echo "== 配置済み unit =="
@@ -75,13 +79,14 @@ status() {
   echo
   echo "== タイマー =="
   systemctl --user list-timers --all --no-legend 2>/dev/null \
-    | grep -E 'db-backup|monitor|offsite|watchdog' || echo "  (監視/バックアップタイマーなし)"
+    | grep -E 'db-backup|monitor|offsite|watchdog|restore-drill' || echo "  (監視/バックアップタイマーなし)"
 }
 
 remove() {
   echo "停止して削除します..."
   # timer を先に止める（service が timer 起動中に再実行されないように）。
   for u in global-civil-api-catalog-watchdog.timer \
+           global-civil-api-catalog-restore-drill.timer \
            global-civil-api-catalog-monitor.timer \
            global-civil-api-catalog-offsite-backup.timer \
            global-civil-api-catalog-db-backup.timer; do
@@ -144,6 +149,7 @@ install_units() {
   # 監視が DEGRADED でも exit 1 を返すだけなので install は止めない）。
   systemctl --user start global-civil-api-catalog-monitor.service || true
   systemctl --user start global-civil-api-catalog-watchdog.timer
+  systemctl --user start global-civil-api-catalog-restore-drill.timer
   echo
   echo "完了。状態:"
   status

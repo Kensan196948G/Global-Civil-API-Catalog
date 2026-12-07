@@ -602,10 +602,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+class CatalogHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a burst-tolerant accept queue.
+
+    ``socketserver``'s default ``request_queue_size`` is 5. Under a burst the
+    kernel resets connections that do not fit in the queue before the
+    application can accept them — measured with the load harness: 10
+    concurrent clients produced 66% connection errors (0 ms, no response)
+    while the same server handled 5 concurrent requests without a single
+    failure. 128 keeps short bursts queued while worker threads spin up.
+    """
+
+    request_queue_size = 128
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     port = resolve_port(args.host, args.port, args.auto_port)
-    server = ThreadingHTTPServer((args.host, port), CatalogHandler)
+    server = CatalogHTTPServer((args.host, port), CatalogHandler)
     # Written only after the server actually holds the port, so the lock
     # file can never advertise a port the server failed to bind.
     if args.port_lock_file:

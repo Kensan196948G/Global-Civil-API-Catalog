@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-07T21:53:21+00:00",
+  "target": {
+    "base_url": "http://127.0.0.1:49331",
+    "paths": [
+      "/api/health",
+      "/api/catalog",
+      "/api/metadata"
+    ],
+    "concurrency": 10,
+    "duration_s": 30.0,
+    "warmup_s": 2.0,
+    "timeout_s": 10.0
+  },
+  "elapsed_s": 30.02,
+  "requests": {
+    "total": 11418,
+    "success": 3804,
+    "errors": 7614,
+    "error_rate": 0.666842
+  },
+  "rps": 380.38,
+  "latency_ms": {
+    "p50": 2.51,
+    "p95": 4.9,
+    "p99": 6.58,
+    "mean": 2.76,
+    "min": 1.02,
+    "max": 11.55
+  },
+  "status_distribution": {
+    "200": 3804,
+    "error": 7614
+  },
+  "by_path": {
+    "/api/health": {
+      "requests": {
+        "total": 3804,
+        "success": 3804,
+        "errors": 0,
+        "error_rate": 0.0
+      },
+      "rps": 126.73,
+      "latency_ms": {
+        "p50": 2.51,
+        "p95": 4.9,
+        "p99": 6.58,
+        "mean": 2.76,
+        "min": 1.02,
+        "max": 11.55
+      },
+      "status_distribution": {
+        "200": 3804
+      }
+    },
+    "/api/catalog": {
+      "requests": {
+        "total": 3807,
+        "success": 0,
+        "errors": 3807,
+        "error_rate": 1.0
+      },
+      "rps": 126.83,
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "status_distribution": {
+        "error": 3807
+      }
+    },
+    "/api/metadata": {
+      "requests": {
+        "total": 3807,
+        "success": 0,
+        "errors": 3807,
+        "error_rate": 1.0
+      },
+      "rps": 126.83,
+      "latency_ms": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "mean": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "status_distribution": {
+        "error": 3807
+      }
+    }
+  },
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39"
+  },
+  "slo": {
+    "p95_latency_ms": {
+      "value": 4.9,
+      "limit": 300.0,
+      "passed": true
+    },
+    "error_rate": {
+      "value": 0.666842,
+      "limit": 0.01,
+      "passed": false
+    },
+    "passed": false
+  }
+}
