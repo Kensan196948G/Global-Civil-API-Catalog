@@ -268,6 +268,8 @@ bash scripts/run_demo_stack.sh stop    # 停止（デモ用コンテナ/プロ�
 | [技術スタック](docs/technical-stack.md)                      | IT部門・開発者 | 構成、コマンド、Docker、CI     |
 | [運用メモ](docs/operations.md)                               | IT運用管理者   | systemd、Docker、固定ポート    |
 | [接続検証計画](docs/verification-plan.md)                    | 技術者・IT部門 | 検証対象、判定、保存ルール     |
+| [APIライフサイクル](docs/api-lifecycle.md)                   | 技術者・IT部門 | 状態遷移、台帳ステータス是正   |
+| [SLO](docs/slo.md)                                           | IT部門・運用   | 可用性・性能・RPO/RTO の目標   |
 | [利用方針](docs/usage-policy.md)                             | 全利用者       | データ登録、秘密情報、利用条件 |
 | [要件定義書](Global-Civil-API-Catalog_要件定義書.md)         | 企画・管理者   | 目的、スコープ、受入条件       |
 | [詳細仕様設計書](Global-Civil-API-Catalog_詳細仕様設計書.md) | 技術者・開発者 | データ設計、API設計、将来構成  |
