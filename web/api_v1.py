@@ -85,6 +85,7 @@ from web.auth import (  # noqa: E402
     require_role,
     revoke_user_sessions,
 )
+from web.client_ip import resolve_client_ip  # noqa: E402
 from web.ratelimit import RateLimiter  # noqa: E402
 from web.webhooks import deliver, dispatch_webhooks  # noqa: E402
 
@@ -114,10 +115,14 @@ write_limiter = RateLimiter(WRITE_LIMIT, WRITE_WINDOW_SECONDS)
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Resolve the security-relevant client IP (see ``web.client_ip``).
+
+    uvicorn must run with ``--no-proxy-headers`` (see
+    ``deploy/global-civil-api-catalog-api.service``); otherwise uvicorn itself
+    rewrites ``request.client`` from ``X-Forwarded-For`` before this runs.
+    """
+    peer_host = request.client.host if request.client else None
+    return resolve_client_ip(peer_host, request.headers)
 
 
 @app.middleware("http")

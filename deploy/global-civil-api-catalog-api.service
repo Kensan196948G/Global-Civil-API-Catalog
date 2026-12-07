@@ -8,7 +8,11 @@ WorkingDirectory=/home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog
 # Secrets (CATALOG_DATABASE_URL / ENTRA_*) live outside the repo.
 # Create from deploy/api.env.example — never commit the real file.
 EnvironmentFile=%h/.config/global-civil-api-catalog/api.env
-ExecStart=/usr/bin/python3 -m uvicorn web.api_v1:app --host 127.0.0.1 --port 49232
+# uvicorn 0.38 trusts peer 127.0.0.1 by default and rewrites
+# request.client.host from X-Forwarded-For, which would let any client forge
+# its rate-limit identity through the UI proxy. The app resolves the client
+# itself (web/api_v1.py::_client_ip), so uvicorn's rewrite must stay off.
+ExecStart=/usr/bin/python3 -m uvicorn web.api_v1:app --host 127.0.0.1 --port 49232 --no-proxy-headers
 Restart=always
 RestartSec=5
 
