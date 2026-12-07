@@ -1,0 +1,19 @@
+[Unit]
+Description=Global Civil API Catalog monitoring timer (every 5 minutes)
+Documentation=file:///home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog/docs/monitoring.md
+# 5分間隔の外形監視。OnCalendar なので Persistent= が効く（ホスト停止等で
+# 実行できなかった場合、次回起動直後に1回だけ追い実行する）。
+# 他ホスト上のバックアップ帯（03:10〜03:40）とは重ならないが、重なっても
+# 監視は数秒で終わるため干渉しない。
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+# 毎時 00/05/10... 分ちょうどに全員が動かないよう最大30秒ずらす
+RandomizedDelaySec=30
+# 5分間隔を崩さない程度に精度を上げる（既定は 1min）
+AccuracySec=10s
+Unit=global-civil-api-catalog-monitor.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,25 @@
+[Unit]
+Description=Global Civil API Catalog failure alert for %i
+Documentation=file:///home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog/docs/monitoring.md
+# 2026-12-07 追加（task-3）。OnFailure= から起動される通知専用のテンプレート
+# unit。呼び出し側は
+#     OnFailure=global-civil-api-catalog-alert@%N.service
+# と書く（%N は失敗した unit 名から型接尾辞を除いたもの）。%n を使うと
+# インスタンス名が "....service.service" と二重化するため %N を使う。
+#
+# 通知先が未設定でもスクリプトは静かに exit 0 する（アラート unit 自身を
+# failed にしない）。通知 POST が実際に失敗した場合だけ非 0 になる。
+# 自分自身には OnFailure= を付けない（通知ループを作らない）。
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog
+EnvironmentFile=-%h/.config/global-civil-api-catalog/monitor.conf
+ExecStart=/usr/bin/python3 scripts/monitor_health.py --notify-unit-failure %i
+SyslogIdentifier=gcac-alert
+# systemctl show（5 秒上限）＋通知で 30 秒あれば足りる
+TimeoutStartSec=30
+NoNewPrivileges=yes
+UMask=0077
+StandardOutput=journal
+StandardError=journal

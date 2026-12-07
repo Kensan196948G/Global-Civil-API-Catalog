@@ -1,0 +1,33 @@
+[Unit]
+Description=Global Civil API Catalog monitoring probe (local health + public edge)
+Documentation=file:///home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog/docs/monitoring.md
+# 2026-12-07 追加（task-3）。scripts/health_check.py は Web+API+DB を1回で見る
+# 運用者向けツールで、失敗時に「通知する」機能を持たない。本 unit は
+# scripts/monitor_health.py を5分間隔で回し、ローカル health と公開URL
+# （Cloudflare Access）の両方を監視して Webhook へ通知する。
+#
+# 注意: ここに OnFailure= を付けない。monitor 自身が「劣化」を意味する exit 1 で
+# 正常に終わることがあり、OnFailure を付けるとスクリプト内通知とアラート unit の
+# 二重通知になる。unit が異常終了した場合は journal と `systemctl --user status`
+# の failed 表示で気づく（timer は次回時刻に再実行する）。
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Catalog
+# 通知先 URL は repo 外の設定ファイルに置く（deploy/monitor.conf.example 参照）。
+# ファイルが無くても監視は動くよう "-" プレフィックスで任意扱いにする。
+EnvironmentFile=-%h/.config/global-civil-api-catalog/monitor.conf
+ExecStart=/usr/bin/python3 scripts/monitor_health.py
+SyslogIdentifier=gcac-monitor
+# 2 本の HTTP 取得（各 10 秒上限）＋通知で 60 秒あれば足りる
+TimeoutStartSec=60
+NoNewPrivileges=yes
+UMask=0077
+# 標準出力/標準エラーは journal へ。--json にしないのは、journal で人間が
+# 読める形式を既定にするため（機械処理は明示的に --json を付けて実行する）。
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
