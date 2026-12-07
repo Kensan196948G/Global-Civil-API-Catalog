@@ -1,4 +1,4 @@
-"""scripts/monitor_health.py の単体テスト（外部ネットワーク不要）。
+"""scripts/monitor_health.py / scripts/check_monitor_heartbeat.py の単体テスト。
 
 固定する振る舞い（「静かに壊れる」ものだけ）:
 
@@ -7,7 +7,11 @@
   画面 200 を取りに行き、オリジン停止を見逃す）。
 * ローカル health の 503（DB unavailable）は DEGRADED → exit 1。
 * 通知先が落ちていても監視結果（exit code）は変わらない。
-* ``--dry-run`` は Webhook を叩かない。
+* ``--dry-run`` は Webhook を叩かず、状態ファイルも更新しない。
+* 通知は **状態遷移時のみ**（INITIAL / INCIDENT / RECOVERY / CHANGE）。
+  同一状態の連続実行では通知しない。
+* heartbeat が古い場合 watchdog は通知して exit 1。Webhook 未設定なら
+  exit 0 で journal 警告のみ。
 """
 
 from __future__ import annotations
@@ -16,14 +20,28 @@ import io
 import json
 import threading
 import urllib.error
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+import scripts.check_monitor_heartbeat as monitor_heartbeat
 import scripts.monitor_health as monitor_health
 
 WEBHOOK = "https://hooks.example.invalid/services/T000/B000/XXXX"
+
+
+@pytest.fixture(autouse=True)
+def _isolated_monitor_state(tmp_path: Path, monkeypatch) -> None:
+    """状態ファイルは必ずテスト専用パスへ。
+
+    実ホームの状態ファイルを読み書きすると、テスト間で前回状態が共有されて
+    抑制/復旧の分岐が実行順に依存する。monitor と watchdog の双方が同じ
+    環境変数を見るので、ここで一元化する。
+    """
+    monkeypatch.setenv(monitor_health.STATE_FILE_ENV, str(tmp_path / "monitor-state.json"))
 
 
 # --------------------------------------------------------------------------- #
@@ -86,6 +104,29 @@ def _json_document(capsys) -> dict:
     """--json の stdout だけを読む（stderr の警告行は含めない）。"""
     captured = capsys.readouterr()
     return json.loads(captured.out)
+
+
+def _run_json(args: list[str], capsys) -> tuple[int, dict]:
+    """main() を実行し (exit code, JSON document) を返す。"""
+    code = monitor_health.main(args)
+    return code, _json_document(capsys)
+
+
+def _iso_ago(seconds: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat(timespec="seconds")
+
+
+def _write_heartbeat(path: Path, *, seconds_ago: float, **fields) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document = {
+        "schema": 1,
+        "last_run_at": _iso_ago(seconds_ago),
+        "last_ok_at": _iso_ago(seconds_ago),
+        "last_status": "OK",
+        "consecutive": 1,
+    }
+    document.update(fields)
+    path.write_text(json.dumps(document), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
@@ -284,7 +325,7 @@ def test_json_output_has_structured_checks(monkeypatch, capsys) -> None:
     _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
     assert monitor_health.main(["--json"]) == 1
     document = _json_document(capsys)
-    assert set(document) == {"status", "checked_at", "checks", "alert"}
+    assert set(document) == {"status", "checked_at", "checks", "alert", "transition"}
     assert [c["name"] for c in document["checks"]] == ["local_api", "public_edge"]
     assert set(document["checks"][0]) == {
         "name",
@@ -502,3 +543,266 @@ def test_full_unit_name_accepts_template_instance_without_suffix() -> None:
     assert (
         monitor_health._full_unit_name("gcac-db-backup.service") == "gcac-db-backup.service"
     )
+
+
+# --------------------------------------------------------------------------- #
+# 状態遷移の通知（task-6）: 1回だけ・復旧・抑制
+# --------------------------------------------------------------------------- #
+def test_first_abnormal_observation_notifies_as_initial(monkeypatch, capsys) -> None:
+    """状態ファイルが無い初回の異常は、取りこぼさず1回通知する。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+
+    code, document = _run_json(["--json"], capsys)
+
+    assert code == 1
+    assert document["transition"]["kind"] == "INITIAL"
+    assert document["transition"]["to"] == "DEGRADED"
+    assert document["alert"]["attempted"] is True
+    assert len(sent) == 1
+    assert "初回" in sent[0]["payload"]["text"]
+
+
+def test_repeated_identical_abnormal_notifies_only_once(monkeypatch, capsys) -> None:
+    """同一異常の連続実行では通知しない（5分ごとの重複通知を止める）。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+
+    codes = []
+    documents = []
+    for _ in range(3):
+        code, document = _run_json(["--json"], capsys)
+        codes.append(code)
+        documents.append(document)
+
+    assert codes == [1, 1, 1]
+    assert documents[0]["transition"]["kind"] == "INITIAL"
+    assert documents[1]["transition"] is None
+    assert documents[2]["transition"] is None
+    assert documents[1]["alert"]["attempted"] is False
+    assert "no-change" in documents[1]["alert"]["reason"]
+    assert len(sent) == 1
+
+
+def test_recovery_notifies_once_with_duration(monkeypatch, capsys) -> None:
+    """異常→OK で復旧通知が1回だけ。3回目の OK は抑制される。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+    code_incident, _ = _run_json(["--json"], capsys)
+
+    _install_probe(monkeypatch, local=HEALTHY_LOCAL, public=ACCESS_302)
+    code_recovery, recovery = _run_json(["--json"], capsys)
+    code_stable, stable = _run_json(["--json"], capsys)
+
+    assert code_incident == 1
+    assert code_recovery == 0
+    assert code_stable == 0
+    assert recovery["transition"]["kind"] == "RECOVERY"
+    assert recovery["transition"]["from"] == "DEGRADED"
+    assert recovery["transition"]["to"] == "OK"
+    assert recovery["transition"]["duration_sec"] >= 0
+    assert recovery["alert"]["attempted"] is True
+    assert "復旧" in sent[1]["payload"]["text"]
+    assert stable["transition"] is None
+    assert len(sent) == 2
+
+
+def test_severity_escalation_notifies_and_keeps_incident_start(monkeypatch, capsys) -> None:
+    """DEGRADED→FAIL は重大度変化として1回通知し、インシデント開始時刻は保つ。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    state_path = monitor_health.default_state_path()
+
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+    _run_json(["--json"], capsys)
+    incident_started = json.loads(state_path.read_text(encoding="utf-8"))["incident_started_at"]
+
+    _install_probe(
+        monkeypatch,
+        local=monitor_health.Probe(
+            status=None, latency_ms=1.0, error="URLError/ConnectionRefusedError: refused"
+        ),
+        public=ACCESS_302,
+    )
+    code, document = _run_json(["--json"], capsys)
+
+    assert code == 1
+    assert document["status"] == "FAIL"
+    assert document["transition"]["kind"] == "CHANGE"
+    assert document["transition"]["from"] == "DEGRADED"
+    assert document["transition"]["to"] == "FAIL"
+    assert len(sent) == 2
+    persisted = json.loads(state_path.read_text(encoding="utf-8"))
+    assert persisted["incident_started_at"] == incident_started
+    assert persisted["last_status"] == "FAIL"
+    assert "last_ok_at" in persisted, "watchdog 用のフィールドは常に書く（値は None 可）"
+
+
+def test_state_file_records_heartbeat_fields(monkeypatch, capsys) -> None:
+    _install_probe(monkeypatch, local=HEALTHY_LOCAL, public=ACCESS_302)
+    code, _ = _run_json(["--json"], capsys)
+
+    assert code == 0
+    state = json.loads(monitor_health.default_state_path().read_text(encoding="utf-8"))
+    assert state["schema"] == 1
+    assert state["last_status"] == "OK"
+    assert state["last_run_at"] == state["last_ok_at"]
+    assert state["consecutive"] == 1
+
+
+def test_dry_run_does_not_update_state(monkeypatch, capsys) -> None:
+    """手動の dry-run が heartbeat を偽装しない（watchdog を騙さない）。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+
+    code, document = _run_json(["--json", "--dry-run"], capsys)
+
+    assert code == 1
+    assert document["alert"]["reason"] == "dry-run"
+    assert document["alert"]["attempted"] is False
+    assert not monitor_health.default_state_path().exists()
+    assert sent == []
+
+    # 次の実実行は抑制されず INITIAL として通知される
+    code_real, document_real = _run_json(["--json"], capsys)
+    assert code_real == 1
+    assert document_real["transition"]["kind"] == "INITIAL"
+    assert len(sent) == 1
+
+
+def test_state_write_failure_does_not_change_exit_code(monkeypatch, capsys, tmp_path) -> None:
+    """状態ファイルに書けなくても監視結果と通知は変わらない（journal 警告のみ）。"""
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    _capture_webhook(monkeypatch)
+    broken = tmp_path / "state-as-directory"
+    broken.mkdir()
+    monkeypatch.setenv(monitor_health.STATE_FILE_ENV, str(broken))
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+
+    code = monitor_health.main(["--json"])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert json.loads(captured.out)["status"] == "DEGRADED"
+    assert "状態ファイル書き込み失敗" in captured.err
+
+
+def test_human_output_shows_transition(monkeypatch, capsys) -> None:
+    _install_probe(monkeypatch, local=DEGRADED_LOCAL, public=ACCESS_302)
+    assert monitor_health.main([]) == 1
+    out = capsys.readouterr().out
+    assert "TRANSITION: 初回 → DEGRADED" in out
+    assert "no-change" not in out
+
+
+# --------------------------------------------------------------------------- #
+# watchdog（dead man's switch）
+# --------------------------------------------------------------------------- #
+def test_watchdog_fresh_heartbeat_is_ok(monkeypatch, capsys) -> None:
+    monkeypatch.delenv(monitor_health.ALERT_ENV, raising=False)
+    _write_heartbeat(monitor_health.default_state_path(), seconds_ago=10)
+
+    code = monitor_heartbeat.main(["--json"])
+    document = _json_document(capsys)
+
+    assert code == 0
+    assert document["status"] == "OK"
+    assert document["heartbeat"]["stale"] is False
+    assert document["heartbeat"]["age_sec"] <= 60
+    assert document["alert"]["attempted"] is False
+
+
+def test_watchdog_stale_heartbeat_notifies_and_exits_nonzero(monkeypatch, capsys) -> None:
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    _write_heartbeat(monitor_health.default_state_path(), seconds_ago=3600)
+
+    code = monitor_heartbeat.main(["--json"])
+    document = _json_document(capsys)
+
+    assert code == 1
+    assert document["status"] == "STALE"
+    assert document["heartbeat"]["stale"] is True
+    assert document["alert"]["attempted"] is True
+    assert len(sent) == 1
+    assert "heartbeat" in sent[0]["payload"]["text"]
+    assert "last_run_at" in sent[0]["payload"]["text"]
+
+
+def test_watchdog_stale_without_webhook_is_warning_only(monkeypatch, capsys) -> None:
+    """Webhook 未設定は通知チャネルが無いだけ。unit を failed にしない（exit 0）。"""
+    monkeypatch.delenv(monitor_health.ALERT_ENV, raising=False)
+    sent = _capture_webhook(monkeypatch)
+    _write_heartbeat(monitor_health.default_state_path(), seconds_ago=3600)
+
+    code = monitor_heartbeat.main([])
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert sent == []
+    assert "WATCHDOG" in captured.err
+    assert "通知できません" in captured.err
+    assert "heartbeat 失効" in captured.out
+
+
+def test_watchdog_missing_state_file_is_stale(monkeypatch, capsys) -> None:
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    # フィクスチャがパスだけ設定し、ファイルは作らない
+    code = monitor_heartbeat.main(["--json"])
+    document = _json_document(capsys)
+
+    assert code == 1
+    assert document["status"] == "STALE"
+    assert "last_run_at が無い" in document["heartbeat"]["reason"]
+    assert len(sent) == 1
+
+
+def test_watchdog_corrupt_state_file_is_stale(monkeypatch, capsys) -> None:
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    path = monitor_health.default_state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not valid json", encoding="utf-8")
+
+    code = monitor_heartbeat.main(["--json"])
+    document = _json_document(capsys)
+
+    assert code == 1
+    assert document["status"] == "STALE"
+    assert len(sent) == 1
+
+
+def test_watchdog_dry_run_does_not_send(monkeypatch, capsys) -> None:
+    monkeypatch.setenv(monitor_health.ALERT_ENV, WEBHOOK)
+    sent = _capture_webhook(monkeypatch)
+    _write_heartbeat(monitor_health.default_state_path(), seconds_ago=3600)
+
+    code = monitor_heartbeat.main(["--json", "--dry-run"])
+    document = _json_document(capsys)
+
+    assert code == 1, "dry-run でも失効判定は失効として返す"
+    assert document["alert"]["reason"] == "dry-run"
+    assert sent == []
+
+
+def test_watchdog_rejects_nonpositive_max_age() -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        monitor_heartbeat.main(["--max-age", "0"])
+    assert excinfo.value.code == 2
+
+
+def test_watchdog_heartbeat_within_max_age_is_fresh(monkeypatch, capsys) -> None:
+    """しきい値内（monitor の次回実行待ち）は誤検知しない。"""
+    monkeypatch.delenv(monitor_health.ALERT_ENV, raising=False)
+    _write_heartbeat(monitor_health.default_state_path(), seconds_ago=890)
+    code = monitor_heartbeat.main(["--max-age", "900", "--json"])
+    document = _json_document(capsys)
+    assert code == 0
+    assert document["heartbeat"]["stale"] is False
+

@@ -1,0 +1,34 @@
+[Unit]
+Description=Global Civil API Catalog offsite PostgreSQL backup (rsync/rclone)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/backup-restore.md
+# 日次バックアップ（03:40 JST）の後、04:10 JST に別障害ドメインへ退避する。
+# 保存先が同一ホスト内だとホスト障害でバックアップごと失われるため。
+#
+# * 転送先は既定 local:/mnt/storage/backups-staging/global-civil-api-catalog
+#   （/dev/sda1 の別物理ディスク）。クラウドへ切り替える場合は
+#   ~/.config/global-civil-api-catalog/offsite-backup.conf の
+#   CATALOG_OFFSITE_TARGET を rclone:<remote>:<path> にする（Lead 承認後）。
+# * バックアップ本体が失敗していても「その時点の最新 dump」を退避する。
+#   失敗時は OnFailure= で通知経路へ入る（通知先未設定なら静かにスキップ）。
+# * 転送後は転送先から読み戻して sha256 を再計算し、pg_restore --list で
+#   可読性まで検証する（「コピーできた」では PASS にしない）。
+OnFailure=global-civil-api-catalog-alert@%N.service
+After=network-online.target global-civil-api-catalog-db-backup.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog
+# 転送先の上書きは repo 外の設定ファイルで行う（無くても既定値で動作）。
+EnvironmentFile=-%h/.config/global-civil-api-catalog/offsite-backup.conf
+ExecStart=/usr/bin/bash scripts/backup_offsite.sh
+# 14世代 × 数十MB の rsync と、転送先読み戻し＋pg_restore --list を含む。
+TimeoutStartSec=900
+SyslogIdentifier=gcac-offsite-backup
+# dump は業務データ。作成物は所有者のみ読み書き（rsync -a はソース属性を保持）。
+UMask=0077
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
