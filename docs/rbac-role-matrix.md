@@ -55,6 +55,7 @@
 | --------------------------- | -------------- | ------------------------------- | ------------------ | ----------------- | ----------------- | ----------------- | ----------------- |
 | `GET /api/v1/entries`       | 一覧取得       | ✅(published のみ)              | ✅(published のみ) | ✅(draft含む全件) | ✅(draft含む全件) | ✅(draft含む全件) | ✅(draft含む全件) |
 | `GET /api/v1/entries/{id}`  | 単体取得       | ✅(published のみ、それ以外404) | ✅(published のみ) | ✅(全状態)        | ✅(全状態)        | ✅(全状態)        | ✅(全状態)        |
+| `GET /api/v1/entries/stewardship-gaps` | owner/steward未設定・長期deprecatedの棚卸し | ✅(published のみ) | ✅(published のみ) | ✅(全件) | ✅(全件) | ✅(全件) | ✅(全件) |
 | `GET /api/v1/verifications` | 検証結果一覧   | ✅                              | ✅                 | ✅                | ✅                | ✅                | ✅                |
 | `GET /api/v1/metadata`      | 件数等メタ情報 | ✅                              | ✅                 | ✅                | ✅                | ✅                | ✅                |
 | `GET /api/v1/health`        | ヘルスチェック | ✅                              | ✅                 | ✅                | ✅                | ✅                | ✅                |
@@ -70,6 +71,11 @@
 | `POST /api/v1/entries`        | エントリ新規登録(draftとして作成)        | 🚫401  | 🚫403  | ✅     | 🚫403    | 🚫403    | ✅    |
 | `POST /api/v1/import/openapi` | OpenAPI仕様からの一括インポート(draft)   | 🚫401  | 🚫403  | ✅     | 🚫403    | 🚫403    | ✅    |
 | `PATCH /api/v1/entries/{id}`  | エントリ部分更新(draft/rejected状態のみ) | 🚫401  | 🚫403  | ✅     | 🚫403    | 🚫403    | ✅    |
+| `POST /api/v1/entries/{id}/lifecycle` | API定義ライフサイクル変更(epic #48、ワークフロー遷移とは別) | 🚫401 | 🚫403 | ✅ | 🚫403 | 🚫403 | ✅ |
+
+> ℹ️ `POST /api/v1/entries/{id}/lifecycle` は `entry.lifecycle_status`（API定義自体の
+> 有効/非推奨/提供終了）を変更するもので、`/transitions` のレビュー承認フローとは別物です
+> (`web/api_v1.py` `_LIFECYCLE_TRANSITIONS`)。依存性は `require_editor`。
 
 ### 3.3 削除・復元系（Admin専用）
 
@@ -86,28 +92,32 @@ Viewer・未認証は 401/403）。さらに `action` ごとに `_TRANSITIONS` �
 
 | action      | 遷移                               | 未認証 | Viewer | Editor | Verifier | Approver | Admin |
 | ----------- | ---------------------------------- | ------ | ------ | ------ | -------- | -------- | ----- |
-| `submit`    | draft/rejected → in_review         | 🚫401  | 🚫401  | ✅     | 🚫403    | 🚫403    | ✅    |
-| `review_ok` | in_review → pending_approval       | 🚫401  | 🚫401  | 🚫403  | ✅       | 🚫403    | ✅    |
-| `approve`   | pending_approval → published       | 🚫401  | 🚫401  | 🚫403  | 🚫403    | ✅       | ✅    |
-| `send_back` | in_review/pending_approval → draft | 🚫401  | 🚫401  | 🚫403  | ✅       | ✅       | ✅    |
-| `reopen`    | published → draft                  | 🚫401  | 🚫401  | ✅     | 🚫403    | 🚫403    | ✅    |
+| `submit`    | draft/rejected → in_review         | 🚫401  | 🚫403  | ✅     | 🚫403    | 🚫403    | ✅    |
+| `review_ok` | in_review → pending_approval       | 🚫401  | 🚫403  | 🚫403  | ✅       | 🚫403    | ✅    |
+| `approve`   | pending_approval → published       | 🚫401  | 🚫403  | 🚫403  | 🚫403    | ✅       | ✅    |
+| `send_back` | in_review/pending_approval → draft | 🚫401  | 🚫403  | 🚫403  | ✅       | ✅       | ✅    |
+| `reopen`    | published → draft                  | 🚫401  | 🚫403  | ✅     | 🚫403    | 🚫403    | ✅    |
 
-> ℹ️ Viewer は `require_staff` の時点（役割共通チェック）で 401 になる点に注意
-> （未認証も同じく `require_role` の最初の分岐で 401）。一方 Editor が `approve` を試みる等
-> スタッフではあるがアクション別ロールに合致しない場合は、`require_staff` は通過するが
-> `_TRANSITIONS["approve"]["roles"]` チェックで 403 になります(実装上の 401/403 の使い分けに関する
-> 参考: `web/auth.py` `require_role()` のコメント「401 when unauthenticated, 403 when the session
-> lacks every allowed role」)。
+> ℹ️ **401/403 の使い分け（2026-12-07 実測で確定）**: 未認証・失効セッションは
+> `require_role()` の最初の分岐で **401**、ログイン済みだが許可ロールを持たない場合は
+> **403** です（`web/auth.py` `require_role()`: 「401 when unauthenticated, 403 when the
+> session lacks every allowed role」）。したがって Viewer は `require_staff` の役割不足で
+> **403**（旧記載の 401 は誤り）。Editor が `approve` を試みる等、スタッフではあるが
+> action 別ロールに合致しない場合も 403「role cannot perform '{action}'」です。
+> 実測根拠は `tests/test_rbac_matrix.py`（`test_transition_matrix` ほか）。
 
 ### 3.5 バージョン・監査・タスク（`require_staff`）
 
 | エンドポイント                          | 概要                           | 未認証 | Viewer | Editor           | Verifier         | Approver         | Admin    |
 | --------------------------------------- | ------------------------------ | ------ | ------ | ---------------- | ---------------- | ---------------- | -------- |
-| `GET /api/v1/entries/{id}/versions`     | バージョン一覧                 | 🚫401  | 🚫401  | ✅               | ✅               | ✅               | ✅       |
-| `GET /api/v1/entries/{id}/versions/{v}` | バージョン詳細                 | 🚫401  | 🚫401  | ✅               | ✅               | ✅               | ✅       |
-| `GET /api/v1/audit`                     | 監査ログ一覧                   | 🚫401  | 🚫401  | ✅               | ✅               | ✅               | ✅       |
-| `GET /api/v1/audit/export.csv`          | 監査ログCSVエクスポート        | 🚫401  | 🚫401  | ✅               | ✅               | ✅               | ✅       |
-| `GET /api/v1/tasks`                     | ロール別タスクキュー(下表参照) | 🚫401  | 🚫401  | ✅(自分向けのみ) | ✅(自分向けのみ) | ✅(自分向けのみ) | ✅(全件) |
+| `GET /api/v1/entries/{id}/versions`     | バージョン一覧                 | 🚫401  | 🚫403  | ✅               | ✅               | ✅               | ✅       |
+| `GET /api/v1/entries/{id}/versions/{v}` | バージョン詳細                 | 🚫401  | 🚫403  | ✅               | ✅               | ✅               | ✅       |
+| `GET /api/v1/audit`                     | 監査ログ一覧                   | 🚫401  | 🚫403  | ✅               | ✅               | ✅               | ✅       |
+| `GET /api/v1/audit/export.csv`          | 監査ログCSVエクスポート        | 🚫401  | 🚫403  | ✅               | ✅               | ✅               | ✅       |
+| `GET /api/v1/tasks`                     | ロール別タスクキュー(下表参照) | 🚫401  | 🚫403  | ✅(自分向けのみ) | ✅(自分向けのみ) | ✅(自分向けのみ) | ✅(全件) |
+
+> ℹ️ いずれも `require_staff`（Editor/Verifier/Approver/Admin）。未認証は 401、
+> ログイン済み Viewer は 403（§3.4 の 401/403 の使い分けを参照）。
 
 `GET /api/v1/tasks` はロールに応じて見えるタスク種別が変わります(`_task_groups_for_roles()`,
 `web/api_v1.py:968-977`)。
@@ -128,6 +138,11 @@ Viewer・未認証は 401/403）。さらに `action` ごとに `_TRANSITIONS` �
 | `PATCH /api/v1/webhooks/{id}`     | 購読更新(secretローテーション含む) | 🚫401  | 🚫403  | 🚫403  | 🚫403    | 🚫403    | ✅    |
 | `DELETE /api/v1/webhooks/{id}`    | 購読削除                           | 🚫401  | 🚫403  | 🚫403  | 🚫403    | 🚫403    | ✅    |
 | `POST /api/v1/webhooks/{id}/test` | テスト配信                         | 🚫401  | 🚫403  | 🚫403  | 🚫403    | 🚫403    | ✅    |
+| `POST /api/v1/admin/sessions/revoke` | 対象ユーザーの全セッション即時失効(Issue #61) | 🚫401 | 🚫403 | 🚫403 | 🚫403 | 🚫403 | ✅ |
+
+> ℹ️ `POST /api/v1/admin/sessions/revoke` は Issue #61 の即時失効APIです。ロール変更・
+> 無効化後に旧セッションを 401 にする唯一の即時手段で、ローカルモードの定期再照合
+> （`LOCAL_ROLE_RECHECK_INTERVAL = 1h`）の最悪1時間の猶予を補います。
 
 ### 3.7 認証エンドポイント（`web/auth.py`, プレフィックス `/auth`）
 
@@ -160,6 +175,11 @@ Viewer・未認証は 401/403）。さらに `action` ごとに `_TRANSITIONS` �
 - `tests/test_auth_rbac.py`: `test_viewer_cannot_write`, `test_write_requires_authentication`,
   `test_try_it_requires_authentication`, `test_editor_create_update_and_admin_delete_lifecycle`,
   `test_me_reports_roles` 等で上記の一部が既にテストされている。
+- `tests/test_rbac_matrix.py` (2026-12-07, QA自動化): 本書 §3 の全ロール×主要エンドポイントを
+  `(role, method, path, expected_status)` でパラメタライズし、未認証401 / 認証済みロール不足403 を
+  実測で固定。失効セッション・未知ロール（fail-closed）・Issue #61（local ロール再照合、
+  無効化アカウントのセッション破棄、revoke API による即時失効）も含む。失敗メッセージは
+  `role × method × path × expected` を明示する。
 
 ---
 
@@ -187,3 +207,9 @@ Entra ID テナント側で 5 つの App Role（`Catalog.Admin` / `Catalog.Edito
 ## 6. 📝 変更履歴
 
 - 2026-09-06: 初版作成（Issue #45 Completion Criteria対応、実装への変更なし）
+- 2026-12-07: QA監査（task-2）。実測に基づき 401/403 を固定し、Viewer が staff 限定
+  エンドポイント（§3.4 transitions / §3.5 versions・audit・tasks）で受け取るコードを
+  401→403 に修正（実装 `web/auth.py` `require_role()` の設計どおり）。あわせて未記載だった
+  `GET /api/v1/entries/stewardship-gaps`、`POST /api/v1/entries/{id}/lifecycle`（epic #48）、
+  `POST /api/v1/admin/sessions/revoke`（Issue #61）を追記。実測根拠:
+  `tests/test_rbac_matrix.py`。
