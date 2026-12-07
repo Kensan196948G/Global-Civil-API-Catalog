@@ -180,9 +180,13 @@ def test_append_verification_history_accumulates_across_calls(tmp_path: Path) ->
     history_path = tmp_path / "verification_history.jsonl"
     first = [{"api_id": "A-001", "verified_at": "2026-09-01T00:00:00+00:00", "result": "success"}]
     second = [{"api_id": "A-001", "verified_at": "2026-09-08T00:00:00+00:00", "result": "failure"}]
+    # Pin `now` to a day after the records: the default is the wall clock, so
+    # once the fixed 2026-09-01/09-08 timestamps aged past the 90-day retention
+    # window this test began failing for a reason unrelated to its subject.
+    now = datetime(2026, 9, 10, tzinfo=timezone.utc)
 
-    append_verification_history(first, path=history_path)
-    result = append_verification_history(second, path=history_path)
+    append_verification_history(first, path=history_path, now=now)
+    result = append_verification_history(second, path=history_path, now=now)
 
     assert result == first + second
     assert load_verification_history(history_path) == first + second
