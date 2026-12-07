@@ -120,3 +120,45 @@ ALTER TABLE catalog_entries
 
 `lifecycle_changed_at` という初期案のカラム名は `lifecycle_updated_at` に統一した
 （`entry_workflow.updated_at` や `catalog_entries.updated_at` との命名一貫性のため）。
+
+## 6. 🕵️ 監査ログ項目 — `client_ip`（migration `20261207_09`）
+
+ライフサイクル遷移を含む全ての変更操作は `record_audit` で `audit_log` に追記される（§2）。
+「誰が」に加えて「どこから」を追跡できるよう、**クライアントIP**を記録する。
+
+### カラム
+
+| カラム      | 型      | NULL | 意味                                                                 |
+| ----------- | ------- | ---- | -------------------------------------------------------------------- |
+| `client_ip` | `text`  | 可   | リクエスト元IP。HTTP リクエスト外の監査（バッチ・seed）や移行前の行は NULL |
+
+- migration: `migrations/versions/20261207_09_audit_client_ip.py`
+  （`down_revision = 20260906_08`、additive な `ADD COLUMN`。既存行は NULL のまま）
+- モデル: `db/models.py::AuditLog.client_ip` / 記録: `db/audit.py::record_audit(..., client_ip=...)`
+
+### 値の決め方（信頼境界）
+
+`client_ip` はレート制限と同じ `web/client_ip.py::resolve_client_ip` で解決する
+（`web/api_v1.py::_client_ip` / `get_client_ip` 依存性）。
+
+- 既定は **TCP peer** のアドレス（Tunnel 経由なら `127.0.0.1`）。
+- `CATALOG_TRUST_CLOUDFLARE=1` かつ peer が loopback のときのみ
+  `CF-Connecting-IP` を採用する（Cloudflare エッジが書くヘッダ）。
+- `X-Forwarded-For` は **一切信用しない**（クライアントが偽装でき、レート制限の
+  バケットを乗っ取れるため）。不正値は peer にフォールバックする（fail closed）。
+
+### 記録される操作
+
+`web/api_v1.py` の全監査呼び出し（13 箇所）が `client_ip` を渡す:
+entry の create / update / delete / restore / workflow transition / lifecycle transition、
+OpenAPI import、try-it、webhook の subscribe / update / unsubscribe / test、
+admin のセッション一括失効。
+
+> ℹ️ `web/auth.py` の login / logout 監査は本 migration の対象外（別途拡張候補）。
+
+### 取り扱い（個人情報）
+
+IP アドレスは個人情報に該当しうる。`audit_log` は追記専用で、参照は staff ロールに限定される
+（`GET /api/v1/audit` / `export.csv`）。目的はセキュリティ調査（不正操作の送信元特定）に限り、
+監査ログの保存期間・開示範囲は運用ポリシー（`docs/usage-policy.md`）に従う。
+

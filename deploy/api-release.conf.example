@@ -1,0 +1,28 @@
+# release.conf — /api/v1/health に表示するデプロイ済み commit
+#
+# このファイルは scripts/deploy_release.sh がリリース毎に自動生成・上書きする。
+# 手で編集しない（ロールバック時もスクリプトが PREV の sha に書き戻す）。
+#
+# 置き場所（Git 管理外）:
+#   Linux: ~/.config/global-civil-api-catalog/release.conf   (chmod 600)
+#
+# 生成タイミング:
+#   fetch/ff-only → migration → **このファイル** → サービス再起動 → health
+#   再起動より前に書くことで、起動した API が新しい CATALOG_COMMIT を返せる。
+#   --dry-run では書かない。local-db.conf（CATALOG_DATABASE_URL）は変更しない。
+#
+# 読み込み（systemd user unit）:
+#   deploy/global-civil-api-catalog-api.service に以下を追加済み。
+#     EnvironmentFile=-%h/.config/global-civil-api-catalog/release.conf
+#   `-` 付きなのでファイルが無くても起動できる（その場合 commit は "unknown"）。
+#
+# 確認:
+#   curl -s http://127.0.0.1:49232/api/v1/health
+#   → {"status":"ok","database":"ok","env":"production","commit":"<40桁sha>"}
+#
+# 手動で同じ値にする場合:
+#   printf 'CATALOG_COMMIT=%s\n' "$(git rev-parse HEAD)" \
+#     > ~/.config/global-civil-api-catalog/release.conf
+#
+# 値は 40 桁の commit SHA のみ（秘密情報・URL・認証情報を書かない）。
+CATALOG_COMMIT=
