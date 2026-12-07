@@ -1,6 +1,6 @@
 """Security-hardening regression tests (task-4).
 
-Covers three invariants that previously had no test:
+Three invariants that previously had no test:
 
 1. The client IP used for rate limiting/auditing is never taken from
    ``X-Forwarded-For`` (client-controlled), and Cloudflare's
@@ -10,6 +10,10 @@ Covers three invariants that previously had no test:
    API unit disables uvicorn's own X-Forwarded-For rewrite.
 3. The tracked-file secret scanner detects the credential shapes it claims to
    and stays quiet on the patterns this repository legitimately contains.
+
+The trust matrix lives in ``web/client_ip.py`` (stdlib only) so it is exercised
+by the dependency-free CI job; the FastAPI middleware integration is imported
+lazily and skips when the ``db`` extras are absent.
 """
 
 from __future__ import annotations
@@ -18,11 +22,9 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from fastapi.responses import JSONResponse
-from starlette.requests import Request
 
 from scripts.scan_secrets import scan, scan_text
-from web import api_v1
+from web.client_ip import is_loopback_ip, normalize_ip, resolve_client_ip
 from web.ratelimit import RateLimiter
 from web.server import (
     drop_untrusted_client_ip_header,
@@ -33,37 +35,7 @@ from web.server import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _request(peer: str | None, headers: dict[str, str] | None = None) -> Request:
-    """Build a minimal ASGI scope so `request.client` / headers are controlled."""
-    raw_headers = [
-        (name.lower().encode("latin-1"), value.encode("latin-1"))
-        for name, value in (headers or {}).items()
-    ]
-    scope = {
-        "type": "http",
-        "http_version": "1.1",
-        "method": "POST",
-        "scheme": "http",
-        "path": "/auth/login",
-        "raw_path": b"/auth/login",
-        "query_string": b"",
-        "headers": raw_headers,
-        "client": (peer, 12345) if peer is not None else None,
-        "server": ("127.0.0.1", 49232),
-    }
-    return Request(scope)
-
-
-def _login(peer: str, headers: dict[str, str]) -> JSONResponse:
-    """Drive the real login rate-limit middleware with a stub downstream."""
-
-    async def call_next(_: Request) -> JSONResponse:
-        return JSONResponse({"ok": True})
-
-    return asyncio.run(api_v1.rate_limit_middleware(_request(peer, headers), call_next))
-
-
-# --- 1. client IP trust boundary -------------------------------------------
+# --- 1. client IP trust boundary (stdlib only) -----------------------------
 
 
 @pytest.mark.parametrize("spoof", ["198.51.100.1", "10.0.0.1, 198.51.100.2", "127.0.0.1", "junk"])
@@ -73,7 +45,7 @@ def test_x_forwarded_for_never_changes_client_ip(
     monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
     peer = "203.0.113.10"
 
-    assert api_v1._client_ip(_request(peer, {"x-forwarded-for": spoof})) == peer
+    assert resolve_client_ip(peer, {"x-forwarded-for": spoof}) == peer
 
 
 @pytest.mark.parametrize("flag", ["", "0", "no", "off", "disabled"])
@@ -82,27 +54,29 @@ def test_cloudflare_header_ignored_without_opt_in(
 ) -> None:
     monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", flag)
 
-    request = _request("127.0.0.1", {"cf-connecting-ip": "198.51.100.7"})
+    resolved = resolve_client_ip("127.0.0.1", {"cf-connecting-ip": "198.51.100.7"})
 
-    assert api_v1._client_ip(request) == "127.0.0.1"
+    assert resolved == "127.0.0.1"
 
 
 def test_cloudflare_header_ignored_for_non_loopback_peer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
-    request = _request("203.0.113.10", {"cf-connecting-ip": "198.51.100.7"})
 
-    assert api_v1._client_ip(request) == "203.0.113.10"
+    resolved = resolve_client_ip("203.0.113.10", {"cf-connecting-ip": "198.51.100.7"})
+
+    assert resolved == "203.0.113.10"
 
 
 def test_cloudflare_header_used_for_loopback_peer_with_opt_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
-    request = _request("127.0.0.1", {"cf-connecting-ip": "198.51.100.7"})
 
-    assert api_v1._client_ip(request) == "198.51.100.7"
+    resolved = resolve_client_ip("127.0.0.1", {"CF-Connecting-IP": "198.51.100.7"})
+
+    assert resolved == "198.51.100.7"
 
 
 @pytest.mark.parametrize(
@@ -113,17 +87,26 @@ def test_malformed_cloudflare_value_fails_closed_to_peer(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
-    request = _request("127.0.0.1", {"cf-connecting-ip": value})
 
-    assert api_v1._client_ip(request) == "127.0.0.1"
+    resolved = resolve_client_ip("127.0.0.1", {"cf-connecting-ip": value})
+
+    assert resolved == "127.0.0.1"
 
 
 def test_ipv6_client_ip_is_canonicalized(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
-    request = _request("127.0.0.1", {"cf-connecting-ip": "2001:0DB8:0:0::1"})
+
+    resolved = resolve_client_ip("127.0.0.1", {"cf-connecting-ip": "2001:0DB8:0:0::1"})
 
     # Canonical form keeps the rate-limit key stable across spellings.
-    assert api_v1._client_ip(request) == "2001:db8::1"
+    assert resolved == "2001:db8::1"
+
+
+def test_missing_peer_falls_back_to_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
+
+    assert resolve_client_ip(None, {}) == "unknown"
+    assert resolve_client_ip("", {"cf-connecting-ip": "198.51.100.7"}) == "unknown"
 
 
 @pytest.mark.parametrize(
@@ -139,48 +122,16 @@ def test_ipv6_client_ip_is_canonicalized(monkeypatch: pytest.MonkeyPatch) -> Non
         ("", False),
     ],
 )
-def test_is_loopback_address(value: str, expected: bool) -> None:
-    assert is_loopback_address(value) is expected
+def test_is_loopback_ip(value: str, expected: bool) -> None:
+    assert is_loopback_ip(value) is expected
 
 
-def test_login_rate_limit_key_ignores_rotating_xff(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The regression that motivated task-4: rotating XFF minted fresh buckets."""
-    monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
-    monkeypatch.setattr(api_v1, "login_limiter", RateLimiter(limit=1, window_seconds=300))
-    peer = "203.0.113.10"
-
-    first = _login(peer, {"x-forwarded-for": "198.51.100.1"})
-    second = _login(peer, {"x-forwarded-for": "198.51.100.2"})
-
-    assert first.status_code == 200
-    assert second.status_code == 429
-
-
-def test_cloudflare_ip_partitions_login_buckets(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
-    monkeypatch.setattr(api_v1, "login_limiter", RateLimiter(limit=1, window_seconds=300))
-    peer = "127.0.0.1"
-
-    first = _login(peer, {"cf-connecting-ip": "198.51.100.1"})
-    other_client = _login(peer, {"cf-connecting-ip": "198.51.100.2"})
-    first_again = _login(peer, {"cf-connecting-ip": "198.51.100.1"})
-
-    assert first.status_code == 200
-    assert other_client.status_code == 200
-    assert first_again.status_code == 429
-
-
-def test_cloudflare_ip_ignored_for_login_without_opt_in(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
-    monkeypatch.setattr(api_v1, "login_limiter", RateLimiter(limit=1, window_seconds=300))
-
-    first = _login("127.0.0.1", {"cf-connecting-ip": "198.51.100.1"})
-    second = _login("127.0.0.1", {"cf-connecting-ip": "198.51.100.2"})
-
-    assert first.status_code == 200
-    assert second.status_code == 429
+def test_normalize_ip_rejects_smuggling_shapes() -> None:
+    assert normalize_ip("198.51.100.7") == "198.51.100.7"
+    assert normalize_ip("::ffff:198.51.100.7") == "198.51.100.7"
+    assert normalize_ip("198.51.100.7:443") is None
+    assert normalize_ip("198.51.100.7, 203.0.113.9") is None
+    assert normalize_ip("") is None
 
 
 def test_ui_proxy_drops_client_ip_header_from_remote_peer() -> None:
@@ -197,6 +148,92 @@ def test_ui_proxy_keeps_client_ip_header_from_loopback_peer(peer: str) -> None:
     headers = {"cf-connecting-ip": "198.51.100.7"}
 
     assert drop_untrusted_client_ip_header(headers, peer) == headers
+
+
+@pytest.mark.parametrize("peer", ["127.0.0.1", "::1"])
+def test_loopback_address_detection(peer: str) -> None:
+    assert is_loopback_address(peer) is True
+
+
+# --- FastAPI middleware integration (skipped without the db extras) --------
+
+
+def _api_with_limiter(monkeypatch: pytest.MonkeyPatch, limit: int = 1):
+    # The dependency-free CI job has no db extras: skip cleanly (explicit
+    # exc_type also avoids pytest's deprecation for import-time ImportError).
+    for module in ("sqlalchemy", "fastapi", "authlib"):
+        pytest.importorskip(module, exc_type=ImportError)
+    from web import api_v1
+
+    monkeypatch.setattr(api_v1, "login_limiter", RateLimiter(limit, 300))
+    return api_v1
+
+
+def _login(api_v1, peer: str, headers: dict[str, str]):
+    from fastapi.responses import JSONResponse
+    from starlette.requests import Request
+
+    raw_headers = [
+        (name.lower().encode("latin-1"), value.encode("latin-1"))
+        for name, value in headers.items()
+    ]
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/auth/login",
+        "raw_path": b"/auth/login",
+        "query_string": b"",
+        "headers": raw_headers,
+        "client": (peer, 12345),
+        "server": ("127.0.0.1", 49232),
+    }
+
+    async def call_next(_: Request) -> JSONResponse:
+        return JSONResponse({"ok": True})
+
+    return asyncio.run(api_v1.rate_limit_middleware(Request(scope), call_next))
+
+
+def test_login_rate_limit_key_ignores_rotating_xff(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The regression that motivated task-4: rotating XFF minted fresh buckets."""
+    monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
+    api_v1 = _api_with_limiter(monkeypatch)
+    peer = "203.0.113.10"
+
+    first = _login(api_v1, peer, {"x-forwarded-for": "198.51.100.1"})
+    second = _login(api_v1, peer, {"x-forwarded-for": "198.51.100.2"})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+
+
+def test_cloudflare_ip_partitions_login_buckets(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CATALOG_TRUST_CLOUDFLARE", "1")
+    api_v1 = _api_with_limiter(monkeypatch)
+    peer = "127.0.0.1"
+
+    first = _login(api_v1, peer, {"cf-connecting-ip": "198.51.100.1"})
+    other_client = _login(api_v1, peer, {"cf-connecting-ip": "198.51.100.2"})
+    first_again = _login(api_v1, peer, {"cf-connecting-ip": "198.51.100.1"})
+
+    assert first.status_code == 200
+    assert other_client.status_code == 200
+    assert first_again.status_code == 429
+
+
+def test_cloudflare_ip_ignored_for_login_without_opt_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CATALOG_TRUST_CLOUDFLARE", raising=False)
+    api_v1 = _api_with_limiter(monkeypatch)
+
+    first = _login(api_v1, "127.0.0.1", {"cf-connecting-ip": "198.51.100.1"})
+    second = _login(api_v1, "127.0.0.1", {"cf-connecting-ip": "198.51.100.2"})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
 
 
 # --- 2. bind + unit invariants ---------------------------------------------
@@ -224,10 +261,10 @@ def test_web_unit_binds_loopback_only() -> None:
 def test_api_unit_disables_uvicorn_proxy_header_rewrite() -> None:
     """uvicorn rewrites request.client from XFF; the app must own that decision.
 
-    See uvicorn 0.38 ``ProxyHeadersMiddleware`` / ``_TrustedHosts`` — with the
-    default ``trusted_hosts=127.0.0.1`` a loopback peer (our UI proxy) causes
-    ``request.client.host`` to become the first untrusted X-Forwarded-For
-    entry, i.e. an attacker-controlled value.
+    See uvicorn 0.38 ``ProxyHeadersMiddleware`` / ``_TrustedHosts``: with the
+    default ``trusted_hosts=127.0.0.1`` a loopback peer (our UI proxy) makes
+    ``request.client.host`` the first untrusted X-Forwarded-For entry, i.e. an
+    attacker-controlled value.
     """
     unit = (ROOT / "deploy" / "global-civil-api-catalog-api.service").read_text(encoding="utf-8")
 

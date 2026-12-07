@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import csv
 import io
-import ipaddress
 import json
 import os
 import secrets
@@ -86,6 +85,7 @@ from web.auth import (  # noqa: E402
     require_role,
     revoke_user_sessions,
 )
+from web.client_ip import resolve_client_ip  # noqa: E402
 from web.ratelimit import RateLimiter  # noqa: E402
 from web.webhooks import deliver, dispatch_webhooks  # noqa: E402
 
@@ -114,64 +114,15 @@ login_limiter = RateLimiter(LOGIN_LIMIT, LOGIN_WINDOW_SECONDS)
 write_limiter = RateLimiter(WRITE_LIMIT, WRITE_WINDOW_SECONDS)
 
 
-TRUST_CLOUDFLARE_ENV = "CATALOG_TRUST_CLOUDFLARE"
-CF_CONNECTING_IP_HEADER = "cf-connecting-ip"
-_TRUST_FLAG_VALUES = {"1", "true", "yes", "on"}
-
-
-def trust_cloudflare_headers() -> bool:
-    """True when the operator opted in to Cloudflare's client-IP header."""
-    return os.environ.get(TRUST_CLOUDFLARE_ENV, "").strip().lower() in _TRUST_FLAG_VALUES
-
-
-def normalize_ip(value: str) -> str | None:
-    """Return a canonical IP literal, or None when ``value`` is not one.
-
-    Rejects ports, CIDR ranges, comma-separated lists and other header
-    smuggling shapes, so the result is safe to use as a rate-limit key.
-    """
-    try:
-        address = ipaddress.ip_address(value.strip())
-    except ValueError:
-        return None
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
-        address = address.ipv4_mapped
-    return str(address)
-
-
-def is_loopback_ip(value: str) -> bool:
-    """True when ``value`` is a loopback address literal (127/8, ::1)."""
-    normalized = normalize_ip(value)
-    return normalized is not None and ipaddress.ip_address(normalized).is_loopback
-
-
-def _peer_ip(request: Request) -> str:
-    """Immediate TCP peer as seen by uvicorn (never derived from a header)."""
-    client = request.client
-    if client is None or not client.host:
-        return "unknown"
-    return client.host
-
-
 def _client_ip(request: Request) -> str:
-    """Resolve the security-relevant client IP; fail-closed on bad input.
-
-    ``X-Forwarded-For`` is never trusted: the static UI proxy appends it from
-    the TCP peer, which is the tunnel itself, so the value is both attacker
-    controlled and useless. Cloudflare's ``CF-Connecting-IP`` is honoured only
-    when the operator enabled ``CATALOG_TRUST_CLOUDFLARE`` *and* the immediate
-    peer is loopback (the local tunnel). In every other case — including a
-    malformed Cloudflare value — the peer address is returned, so a forged
-    header can never mint a fresh rate-limit bucket.
+    """Resolve the security-relevant client IP (see ``web.client_ip``).
 
     uvicorn must run with ``--no-proxy-headers`` (see
     ``deploy/global-civil-api-catalog-api.service``); otherwise uvicorn itself
     rewrites ``request.client`` from ``X-Forwarded-For`` before this runs.
     """
-    peer = _peer_ip(request)
-    if not trust_cloudflare_headers() or not is_loopback_ip(peer):
-        return peer
-    return normalize_ip(request.headers.get(CF_CONNECTING_IP_HEADER, "")) or peer
+    peer_host = request.client.host if request.client else None
+    return resolve_client_ip(peer_host, request.headers)
 
 
 @app.middleware("http")
