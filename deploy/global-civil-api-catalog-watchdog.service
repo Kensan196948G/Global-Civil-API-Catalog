@@ -1,0 +1,33 @@
+[Unit]
+Description=Global Civil API Catalog monitor dead-man's switch (heartbeat watchdog)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/monitoring.md
+# 2026-12-07 追加（task-6）。5分間隔の monitor が「動いている」ことを
+# 状態ファイル（~/.local/state/global-civil-api-catalog/monitor-state.json）の
+# last_run_at で確認する。15分（3回分）を超えて更新が無ければ Webhook へ通知する。
+#
+# * 判定に last_ok_at ではなく last_run_at を使う理由: 障害が継続している間は
+#   last_ok_at が古いままなので、それを死活判定に使うと「監視が死んだ」と
+#   誤認して 15 分ごとに重複通知する。死活（実行されたか）と健全性
+#   （last_ok_at / last_status）は別物として扱う。
+# * heartbeat 失効は exit 1 という正常なシグナルなので OnFailure= は付けない
+#   （monitor.service と同じ理由。二重通知防止）。
+# * Webhook 未設定時は exit 0 で journal にだけ警告を出す（通知チャネルが無い
+#   だけで unit を failed にしない）。
+After=network-online.target
+Wants=global-civil-api-catalog-monitor.timer
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog
+# 通知先 URL は monitor と共通の設定ファイルから読む（無くても動作する）。
+EnvironmentFile=-%h/.config/global-civil-api-catalog/monitor.conf
+ExecStart=/usr/bin/python3 scripts/check_monitor_heartbeat.py --max-age 900
+SyslogIdentifier=gcac-watchdog
+TimeoutStartSec=60
+NoNewPrivileges=yes
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

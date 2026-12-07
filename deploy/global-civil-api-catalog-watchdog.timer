@@ -1,0 +1,16 @@
+[Unit]
+Description=Global Civil API Catalog monitor heartbeat watchdog timer (every 15 minutes)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/monitoring.md
+# 15分間隔。monitor は5分間隔なので、monitor が死んでから最大
+# 15分 + 最大60秒（RandomizedDelaySec）で検知できる。
+# monitor.timer とは独立に動く（監視の監視なので同じ timer に依存させない）。
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+AccuracySec=30s
+Unit=global-civil-api-catalog-watchdog.service
+
+[Install]
+WantedBy=timers.target

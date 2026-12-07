@@ -13,12 +13,18 @@
 #   gc-api-catalog-mvp-cloudflared.service      Tunnel (MVP)
 #   global-civil-api-catalog-db-backup.service  PostgreSQL 論理バックアップ
 #   global-civil-api-catalog-db-backup.timer    上記の日次実行
+#   global-civil-api-catalog-offsite-backup.service  別障害ドメインへの退避（rsync/rclone）
+#   global-civil-api-catalog-offsite-backup.timer    上記の日次実行（04:10 JST）
 #   global-civil-api-catalog-monitor.service    ヘルス/外形監視（Webhook通知）
 #   global-civil-api-catalog-monitor.timer      上記の5分間隔実行
+#   global-civil-api-catalog-watchdog.service   監視自体の死活監視（dead man's switch）
+#   global-civil-api-catalog-watchdog.timer     上記の15分間隔実行
 #   global-civil-api-catalog-alert@.service     OnFailure= から起動される通知用テンプレート
 #
 # 通知先は ~/.config/global-civil-api-catalog/monitor.conf（任意）に置く。
 # 未設定でも監視は動作し、通知だけが行われない。
+# オフサイト退避先の上書きは ~/.config/global-civil-api-catalog/offsite-backup.conf
+# （任意。未設定なら /mnt/storage/backups-staging 配下へ退避）。
 #
 # 注意:
 #   * api.service は %h/.config/global-civil-api-catalog/api.env を参照する。
@@ -36,8 +42,12 @@ UNITS=(
   global-civil-api-catalog-api.service
   global-civil-api-catalog-db-backup.service
   global-civil-api-catalog-db-backup.timer
+  global-civil-api-catalog-offsite-backup.service
+  global-civil-api-catalog-offsite-backup.timer
   global-civil-api-catalog-monitor.service
   global-civil-api-catalog-monitor.timer
+  global-civil-api-catalog-watchdog.service
+  global-civil-api-catalog-watchdog.timer
 )
 
 # 配置のみ行うテンプレート unit。enable しない（OnFailure= が都度起動する）。
@@ -47,7 +57,7 @@ TEMPLATES=(
 
 ALL_UNITS=("${UNITS[@]}" "${TEMPLATES[@]}")
 
-usage() { sed -n '2,26p' "${BASH_SOURCE[0]}"; }
+usage() { sed -n '2,32p' "${BASH_SOURCE[0]}"; }
 
 status() {
   echo "== 配置済み unit =="
@@ -65,13 +75,15 @@ status() {
   echo
   echo "== タイマー =="
   systemctl --user list-timers --all --no-legend 2>/dev/null \
-    | grep -E 'db-backup|monitor' || echo "  (監視/バックアップタイマーなし)"
+    | grep -E 'db-backup|monitor|offsite|watchdog' || echo "  (監視/バックアップタイマーなし)"
 }
 
 remove() {
   echo "停止して削除します..."
   # timer を先に止める（service が timer 起動中に再実行されないように）。
-  for u in global-civil-api-catalog-monitor.timer \
+  for u in global-civil-api-catalog-watchdog.timer \
+           global-civil-api-catalog-monitor.timer \
+           global-civil-api-catalog-offsite-backup.timer \
            global-civil-api-catalog-db-backup.timer; do
     systemctl --user disable --now "${u}" 2>/dev/null || true
   done
@@ -108,6 +120,14 @@ install_units() {
     echo "      CATALOG_ALERT_WEBHOOK_URL を設定してください（chmod 600）。"
   fi
 
+  if [[ ! -f "${HOME}/.config/global-civil-api-catalog/offsite-backup.conf" ]]; then
+    echo
+    echo "情報: ~/.config/global-civil-api-catalog/offsite-backup.conf がありません。"
+    echo "      オフサイト退避は既定の /mnt/storage/backups-staging/global-civil-api-catalog"
+    echo "      （別物理ディスク /dev/sda1）へ行われます。変更する場合は"
+    echo "      deploy/offsite-backup.conf.example をコピーしてください（chmod 600）。"
+  fi
+
   systemctl --user daemon-reload
   # enable は [Install] を持つ unit のみ。既に enable 済みでも冪等。
   for u in "${UNITS[@]}"; do
@@ -117,7 +137,13 @@ install_units() {
   # db-backup.timer は既に Lead が有効化済み。ここでは start のみ行い、
   # 二重 enable はしない（enable は上のループで冪等に処理済み）。
   systemctl --user start global-civil-api-catalog-db-backup.timer
+  systemctl --user start global-civil-api-catalog-offsite-backup.timer
   systemctl --user start global-civil-api-catalog-monitor.timer
+  # watchdog は状態ファイルが無いと初回に「heartbeat 失効」と誤認する。
+  # 先に monitor を1回実行して last_run_at を作る（oneshot なので同期実行。
+  # 監視が DEGRADED でも exit 1 を返すだけなので install は止めない）。
+  systemctl --user start global-civil-api-catalog-monitor.service || true
+  systemctl --user start global-civil-api-catalog-watchdog.timer
   echo
   echo "完了。状態:"
   status

@@ -1,6 +1,6 @@
 # 監視・障害対応
 
-最終更新: 2026-12-07（task-3: 監視・アラート実装）
+最終更新: 2026-12-07（task-3: 監視・アラート実装 / task-6: 遷移通知・watchdog）
 
 ## 1. 監視対象と確認方法
 
@@ -13,6 +13,8 @@
 | API/DB ヘルス | `python scripts/health_check.py http://127.0.0.1:49231` | 出力末尾が `HEALTH: OK`（Web+API+DB の一括確認） |
 | **ローカル+/公開の定期監視** | `systemctl --user status global-civil-api-catalog-monitor.timer` / `python3 scripts/monitor_health.py --json` | timer が `waiting`、手動実行の exit code が 0 |
 | **監視の通知設定** | `test -f ~/.config/global-civil-api-catalog/monitor.conf && stat -c '%a' <同ファイル>` | 存在し `600`（未設定でも監視は動くが通知は飛ばない） |
+| **監視の状態（遷移判定）** | `cat ~/.local/state/global-civil-api-catalog/monitor-state.json` | `last_run_at` が更新され続け、`last_status` が現在の判定と一致 |
+| **監視の死活（watchdog）** | `systemctl --user status global-civil-api-catalog-watchdog.timer` / `python3 scripts/check_monitor_heartbeat.py --json` | timer が `waiting`、heartbeat が 900 秒以内（exit 0） |
 | 外部公開 | `curl -s -o /dev/null -w '%{http_code}' https://api.mirai-dx-platform.com/` | 302（Access ログインへリダイレクト） |
 | **DBバックアップ失敗** | `systemctl --user status global-civil-api-catalog-db-backup.service` / `journalctl --user -u global-civil-api-catalog-db-backup` | `inactive (dead)`（oneshot 正常終了）かつ最新 dump が `~/backups/global-civil-api-catalog/` にある |
 | 週次検証 | GitHub Actions `scheduled-verify`（毎週月曜 02:00 UTC） | 検証 PR が作成される |
@@ -37,33 +39,42 @@ journalctl --user -u global-civil-api-catalog-db-backup -n 100 --no-pager
 
 アクセスログ（Cloudflare）: ダッシュボード → Analytics / HTTP Requests または Access ログで確認。
 
-## 3. アラート通知（2026-12-07 実装）
+## 3. アラート通知（2026-12-07 実装 / task-6 で遷移通知と watchdog を追加）
 
 ### 3.1 通知経路
 
-異常は次の2経路で Slack / Teams 互換 Webhook へ届く。どちらも
-`scripts/monitor_health.py` が送信を担当する（秘密は repo 外）。
+異常は次の3経路で Slack / Teams 互換 Webhook へ届く。送信はすべて
+`scripts/monitor_health.py` の `send_alert()` が担当する（秘密は repo 外）。
 
 ```
-[経路1: 5分間隔の外形監視]
+[経路1: 5分間隔の外形監視（状態遷移時のみ通知）]
  global-civil-api-catalog-monitor.timer  (5分ごと / Persistent)
    └─ global-civil-api-catalog-monitor.service
         └─ python3 scripts/monitor_health.py
              ├─ ローカル http://127.0.0.1:49232/api/v1/health
              ├─ 公開   https://api.mirai-dx-platform.com/
-             └─ 異常時のみ Webhook へ POST {"text": ...}
+             ├─ 状態ファイル ~/.local/state/global-civil-api-catalog/monitor-state.json
+             │    └─ last_run_at / last_ok_at / last_status / transition
+             └─ OK→異常（INCIDENT）/ 異常→OK（RECOVERY）/ 重大度変化（CHANGE）のみ POST
 
-[経路2: unit 失敗（DBバックアップ等）]
- global-civil-api-catalog-db-backup.service が failed
+[経路2: unit 失敗（バックアップ等）]
+ db-backup / offsite-backup.service が failed
    └─ OnFailure=global-civil-api-catalog-alert@%N.service
         └─ python3 scripts/monitor_health.py --notify-unit-failure <unit名>
              └─ Webhook へ POST {"text": ...}
+
+[経路3: 監視自体の停止（dead man's switch）]
+ global-civil-api-catalog-watchdog.timer  (15分ごと)
+   └─ global-civil-api-catalog-watchdog.service
+        └─ python3 scripts/check_monitor_heartbeat.py --max-age 900
+             ├─ last_run_at が 15 分以上古い → Webhook へ POST
+             └─ Webhook 未設定なら exit 0 + journal 警告
 ```
 
-`monitor.service` 自身には `OnFailure=` を付けていない。監視の「劣化」は
-exit 1 という**正常なシグナル**であり、付けるとスクリプト内通知とアラート
-unit による二重通知になるため。監視 unit 自体の異常は journal と
-`systemctl --user status` の failed 表示で検知する。
+`monitor.service` と `watchdog.service` には `OnFailure=` を付けていない。
+監視の「劣化」と heartbeat 失効は exit 1 という**正常なシグナル**であり、
+付けるとスクリプト内通知との二重通知になるため。unit 自体の異常終了は
+journal と `systemctl --user status` の failed 表示で検知する。
 
 ### 3.2 判定しきい値
 
@@ -72,13 +83,14 @@ unit による二重通知になるため。監視 unit 自体の異常は journ
 | チェック | 条件 | 判定 | 通知 |
 |---|---|---|---|
 | ローカル API | HTTP 200 かつ `status=ok` かつ `database=ok` | `OK` | しない |
-| ローカル API | 応答あり・`database != ok`（例: 503 degraded / unavailable） | `DEGRADED`（プロセスは稼働、DB層が異常） | する |
-| ローカル API | 接続拒否・タイムアウト・DNS 失敗（応答なし） | `FAIL`（プロセス停止/ネットワーク断） | する |
-| 公開URL | 200 / 301 / 302 / 401 / 403 | `OK`（302 は Cloudflare Access のログインリダイレクト＝正常） | しない |
-| 公開URL | 5xx | `FAIL`（エッジ到達後の異常） | する |
-| 公開URL | 接続失敗・タイムアウト | `FAIL` | する |
-| 公開URL | 上記以外の 4xx（404 / 429 等） | `DEGRADED`（エッジ到達済み・経路/設定の確認要） | する |
+| ローカル API | 応答あり・`database != ok`（例: 503 degraded / unavailable） | `DEGRADED`（プロセスは稼働、DB層が異常） | 遷移時のみ（INCIDENT / CHANGE） |
+| ローカル API | 接続拒否・タイムアウト・DNS 失敗（応答なし） | `FAIL`（プロセス停止/ネットワーク断） | 遷移時のみ（INCIDENT / CHANGE） |
+| 公開URL | 200 / 301 / 302 / 401 / 403 | `OK`（302 は Cloudflare Access のログインリダイレクト＝正常） | 復旧時のみ（RECOVERY） |
+| 公開URL | 5xx | `FAIL`（エッジ到達後の異常） | 遷移時のみ（INCIDENT / CHANGE） |
+| 公開URL | 接続失敗・タイムアウト | `FAIL` | 遷移時のみ（INCIDENT / CHANGE） |
+| 公開URL | 上記以外の 4xx（404 / 429 等） | `DEGRADED`（エッジ到達済み・経路/設定の確認要） | 遷移時のみ（INCIDENT / CHANGE） |
 | バックアップ | `db_backup.py` が非 0 終了 → unit failed | `ALERT` | する（経路2） |
+| 監視死活 | `last_run_at` が 15 分超 | `STALE`（exit 1） | する（経路3。Webhook 未設定なら警告のみ） |
 
 しきい値・URL・タイムアウトは CLI 引数で変更できる（既定値）:
 
@@ -89,7 +101,12 @@ python3 scripts/monitor_health.py \
   --timeout 10
 ```
 
-* 連続失敗回数によるフラップ抑制は**未実装**。1回の異常で即通知する。
+* 通知は**状態遷移時のみ**。同一状態が続く間（5分ごとの再実行）は通知しない。
+  初回実行が異常なら INCIDENT として1回通知する。`--json` の `transition` に
+  `{from, to, kind, at}`（復旧時は `duration_sec`）が入る。
+* 状態ファイルが無い/壊れている場合は「初回」として扱う（1回通知される）。
+* 通知の抑制は**状態ファイルに依存**する。`--dry-run` は状態を更新しないため、
+  手動確認が heartbeat を偽装したり抑制を進めたりしない。
 * 公開URLは「Cloudflare Access が 302 を返す」ことを正常と定義している。
   Access を外して 200 を返す構成に変えても 200 は正常なので影響しない。
 * **リダイレクトは追従しない**設計。追従すると Access のログイン画面 200 を
@@ -143,7 +160,8 @@ python3 scripts/monitor_health.py --json --dry-run  # 送信なしで判定の�
 | ローカル `FAIL`（応答なし）なのにプロセスが動いている | `systemctl --user status ...api.service`、`curl 127.0.0.1:49232/api/v1/health` | 一時的な listen 遅延なら次回 5 分で復帰。継続するなら API の journal を確認 |
 | ローカル `DEGRADED` だが実際は正常 | `python scripts/health_check.py` で再確認 | 監視先の取り違え（`--local-url` が web の `/api/health` を指していないか）を確認 |
 | Cloudflare 側の一時 5xx | Cloudflare Status / ダッシュボード Analytics | 外部要因。復旧を待ち、必要なら timer を一時停止して通知を止める |
-| 通知が 5 分ごとに多発 | 同一障害が継続中 | 既知の制約（フラップ抑制なし）。Slack 側で抑制するか、復旧まで timer を停止 |
+| 同じ障害の通知が繰り返し届く | 状態ファイルの `last_run_at` / `last_status` を確認 | 通常は遷移時のみ。届き続けるなら状態ファイルが書けていない（journal の `状態ファイル書き込み失敗`） |
+| watchdog から「heartbeat 失効」が届く | `systemctl --user status ...monitor.timer`、`last_run_at` | §3.7 の Runbook の順で復旧する |
 
 計画メンテ・誤検知時の一時停止と再開（**本番サービスは止めない**）:
 
@@ -153,13 +171,101 @@ systemctl --user start global-civil-api-catalog-monitor.timer  # 再開（次回
 systemctl --user list-timers global-civil-api-catalog-monitor.timer
 ```
 
-### 3.6 未実装・残課題
+### 3.6 遷移通知の仕様（task-6）
 
-1. 連続失敗回数・復旧通知（`RESOLVED`）の実装（現状は異常時のみ・毎回通知）
-2. 監視 unit 自体の死活監視（外部の dead-man's switch）
-3. `scripts/validate_catalog.py` の WARNING と Webhook 配信失敗の自動通知
-4. 週次検証失敗（`scheduled-verify`）からの GitHub Issue 自動起票
-5. 通知先の二重化（Slack + メール等）
+`scripts/monitor_health.py` は実行のたびに状態ファイル
+`~/.local/state/global-civil-api-catalog/monitor-state.json` を更新し、
+**判定が変わった時だけ** Webhook へ送る（5分ごとの重複通知を止める）。
+
+| フィールド | 意味 |
+|---|---|
+| `last_run_at` | monitor が実行された時刻（watchdog の死活判定に使用） |
+| `last_ok_at` | 最後に全チェック OK だった時刻（未復旧なら null） |
+| `last_status` | 最後の判定（OK / DEGRADED / FAIL） |
+| `previous_status` | その前の判定 |
+| `consecutive` | 同一状態が連続した回数 |
+| `incident_started_at` | 現在のインシデント開始時刻（復旧で null） |
+| `last_recovery_at` / `last_recovery_duration_sec` | 直近の復旧時刻と異常継続時間 |
+
+| 遷移 | kind | 通知 | 備考 |
+|---|---|---|---|
+| 初回 = 異常 | `INITIAL` | する | 状態ファイル消失時も同様（1回だけ） |
+| 初回 = OK | `INITIAL` | しない | 正常観測を通知しない |
+| OK → DEGRADED/FAIL | `INCIDENT` | する | インシデント開始。`incident_started_at` を記録 |
+| DEGRADED ↔ FAIL | `CHANGE` | する | 重大度変化。インシデント開始時刻は保つ |
+| 異常 → OK | `RECOVERY` | する | ✅ 復旧通知。異常継続時間を本文に含む |
+| 同一状態の連続 | `null` | しない | `no-change`。`--json` の `transition` は null |
+
+* 通知本文には `遷移: OK → FAIL（INCIDENT）` のように from/to/kind を含める。
+* 状態ファイルは atomic に書く（tmp + `os.replace`、mode 0600）。書けなくても
+  監視結果は変えず、journal に `状態ファイル書き込み失敗` を残す。
+* `--dry-run` は通知も状態更新もしない（判定だけ）。
+
+### 3.7 監視の死活監視（dead man's switch）
+
+5分間隔の monitor が**動かなくなった**ことを検知するのが watchdog。
+`scripts/check_monitor_heartbeat.py` が 15 分間隔で `last_run_at` を見る。
+
+```bash
+systemctl --user status global-civil-api-catalog-watchdog.timer
+python3 scripts/check_monitor_heartbeat.py --json           # 手動確認（通知あり）
+python3 scripts/check_monitor_heartbeat.py --json --dry-run # 通知なしで判定のみ
+cat ~/.local/state/global-civil-api-catalog/monitor-state.json
+```
+
+| 状態 | exit | 動作 |
+|---|---|---|
+| `last_run_at` が 900 秒以内 | 0 | 何もしない |
+| 900 秒超（失効） + Webhook 設定あり | 1 | 「監視 heartbeat 失効」を Webhook へ POST |
+| 900 秒超 + Webhook 未設定 | 0 | journal に警告のみ（通知チャネルが無いだけ） |
+| `--dry-run` で失効 | 1 | 送信せず判定のみ |
+
+**なぜ `last_ok_at` ではなく `last_run_at` か**: 障害が継続している間
+`last_ok_at` は古いままなので、それを死活判定に使うと「監視が死んだ」と
+誤認して 15 分ごとに重複通知する。実行の有無（死活）とサービス健全性
+（`last_status` / `last_ok_at`）は分けて扱う。
+
+#### Runbook: watchdog 通知を受けたら
+
+1. 通知本文の `last_run_at` / `last_status` / `last_ok_at` を確認する。
+2. monitor timer の状態を見る:
+
+   ```bash
+   systemctl --user status global-civil-api-catalog-monitor.timer
+   systemctl --user list-timers --all | grep monitor
+   journalctl --user -u global-civil-api-catalog-monitor -n 50 --no-pager
+   ```
+
+3. timer が止まっていれば再開する（本番サービスは止めない）:
+
+   ```bash
+   systemctl --user start global-civil-api-catalog-monitor.timer
+   systemctl --user start global-civil-api-catalog-monitor.service   # 即時1回
+   ```
+
+4. 状態ファイルの権限・破損を確認し、必要なら作り直す:
+
+   ```bash
+   ls -l ~/.local/state/global-civil-api-catalog/
+   rm -f ~/.local/state/global-civil-api-catalog/monitor-state.json   # 次回実行で再生成
+   ```
+
+5. 手動実行で heartbeat を更新し、watchdog が OK になることを確認:
+
+   ```bash
+   python3 scripts/monitor_health.py --json
+   python3 scripts/check_monitor_heartbeat.py --json   # WATCHDOG: OK
+   ```
+
+6. 監視が復旧しても**サービス自体が異常**なら、通常の §4 インシデント手順へ。
+
+### 3.8 未実装・残課題
+
+1. `scripts/validate_catalog.py` の WARNING と Webhook 配信失敗の自動通知
+2. 週次検証失敗（`scheduled-verify`）からの GitHub Issue 自動起票
+3. 通知先の二重化（Slack + メール等）
+4. watchdog 通知の抑制（現状は失効中 15 分ごとに通知する。monitor 復旧まで
+   繰り返すのは意図的だが、長時間障害では Slack 側の抑制を併用する）
 
 ## 4. 障害対応フロー（インシデント手順）
 
