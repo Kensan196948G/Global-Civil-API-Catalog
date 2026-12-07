@@ -51,8 +51,13 @@ def test_build_argv_without_bindir_falls_back_to_path(tmp_path: Path) -> None:
     assert "--port" in argv and "5433" in argv
 
 
-def test_tool_falls_back_when_bindir_invalid() -> None:
-    assert db_backup._tool("pg_dump", "/nonexistent/bin") == "pg_dump"
+def test_tool_keeps_explicit_bindir_instead_of_falling_back() -> None:
+    """明示 bindir は検証せず絶対パスで返す（PATH への暗黙降格を禁止）。
+
+    存在チェックで PATH にフォールバックすると、版固定が黙って無効化される。
+    実体が無ければ exec 時に FileNotFoundError で落ちる方が安全。
+    """
+    assert db_backup._tool("pg_dump", "/nonexistent/bin") == "/nonexistent/bin/pg_dump"
 
 
 def test_verify_dump_rejects_missing_file(tmp_path: Path) -> None:

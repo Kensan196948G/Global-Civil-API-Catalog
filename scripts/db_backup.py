@@ -62,11 +62,17 @@ def _stamp() -> str:
 
 
 def _tool(name: str, bindir: str | None) -> str:
-    """bindir 内の絶対パスを優先し、無ければ PATH 上の名前を使う。"""
+    """Resolve a PostgreSQL client binary.
+
+    An explicit ``bindir`` is honored verbatim. Silently falling back to PATH
+    when the pinned directory is missing is exactly the failure mode that
+    produced a dump nobody could restore (a newer pg_dump next to a v16
+    server). If the caller asked for a specific version, a missing binary must
+    fail loudly at exec time instead of degrading to whatever is on PATH.
+    ``bindir=None`` keeps the PATH behaviour for tests and non-Linux setups.
+    """
     if bindir:
-        candidate = Path(bindir) / name
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return str(candidate)
+        return str(Path(bindir) / name)
     return name
 
 
