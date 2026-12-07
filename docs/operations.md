@@ -135,8 +135,25 @@ systemctl --user restart gc-api-catalog-cloudflared.service   # トンネルは�
 
 ## 🚀 リリース反映手順（本番 origin = Linux）
 
-GitHub 上で main へマージし tag を作成した後、本番 origin（この Linux 機）で以下を実施して反映する。
-開発機と本番 origin が同一のため、**承認済み PR の範囲で Claude Code（CTO代行）が自律実行できる**。
+GitHub 上で main へマージした後、本番 origin（この Linux 機）で反映する。
+開発機と本番 origin は同一の作業ツリー（`Mirai-DX-Project/...` は `Mirai-Admin-Platform/...` への symlink）。
+
+### ✅ 標準手順: deploy script（2026-12-07 追加 / PR #117）
+
+```bash
+cd ~/Projects/Mirai-DX-Project/Global-Civil-API-Catalog
+scripts/deploy_release.sh --dry-run   # 計画確認（fetch/restart/migration は実行しない）
+scripts/deploy_release.sh             # 本番反映
+```
+
+- `origin/main` へ ff-only。tracked 変更が残っている場合は **拒否** される
+- `alembic current` と `heads` を比較し、未適用なら `upgrade head`
+- web/api を再起動し、`scripts/health_check.py` が green になるまで待機
+- 失敗時は直前 commit へ戻して再起動（DB downgrade は自動化しない・手動判断）
+- 公開URLは 200/301/302/401/403 を「到達OK」と判定（Cloudflare Access の 302 対応）
+- 履歴: `~/.local/state/global-civil-api-catalog/deploys.log`
+
+### 🔧 手動で同じことをする場合
 
 ```bash
 cd ~/Projects/Mirai-DX-Project/Global-Civil-API-Catalog
@@ -146,17 +163,23 @@ git pull --ff-only origin main
 # state.json 等のローカル変更が pull を塞ぐ場合は、先に退避する:
 #   git stash push -m "pre-release local state" -- state.json
 
-# 該当リリースに migration がある場合のみ、再起動前に適用する
-# 例: CATALOG_DATABASE_URL を読み込んだ上で python -m alembic upgrade head
+# migration（deploy script は自動実行する）
+set -a; . ~/.config/global-civil-api-catalog/local-db.conf; set +a
+python -m alembic upgrade head
 
 # サービス再起動（web/api のみ。トンネルは対象外）
 systemctl --user restart global-civil-api-catalog-web.service global-civil-api-catalog-api.service
 
 # smoke
-curl http://127.0.0.1:49231/api/health
-curl http://127.0.0.1:49231/api/v1/metadata
-# ブラウザ: https://api.mirai-dx-platform.com → Access ログイン → UI 表示・編集導線を確認
+python3 scripts/health_check.py
+curl http://127.0.0.1:49232/api/v1/health   # status=ok / database=ok を確認
 ```
+
+> 🗄️ 本番DBは **ローカル PostgreSQL**（Unix socket peer 認証）。
+> 接続先は `~/.config/global-civil-api-catalog/local-db.conf` の `CATALOG_DATABASE_URL` で与え、
+> `api.service.d/10-local-db.conf` が後勝ちで読み込む。repo 内に接続文字列は置かない。
+> `CATALOG_TRUST_CLOUDFLARE=1` は Cloudflare 経由のクライアントIPをレート制限に使うための必須設定。
+
 
 ### ⏪ rollback（事前検証済み・非破壊）
 
