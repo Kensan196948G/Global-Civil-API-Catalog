@@ -5,7 +5,7 @@
     "release_deadline": "2026-12-18",
     "phase_mode": "maintenance"
   },
-  "goal": "IN PROGRESS: Mission (Supervisor-driven Release/Production Ready) — CTO全権委任Mission稼働中。2026-07-23セッション完了(8 PR merge): PR#51(週次検証パイプライン根本修復)/PR#52(Issue#41・#44解消)/PR#53(週次データ)/PR#54(state記録)/PR#55(Q4 epic詳細設計書)/PR#57(Phase A: Neon DB基盤+読取API)/PR#58(CodeRabbitフォローアップ+GIST index)/PR#60(Phase B: Entra ID OIDC認証+RBAC+書込API、sha=7436704)。インフラ: Neon project(billowing-cloud-38872160)+PostGIS+migration 3本適用(20260723_01〜03)、Actions PR作成権限有効化、Entra IDテナント設定完了(secret はgitignore保全)。検証: テスト91/91 PASS(実Neon DB)、Codex対抗レビュー+セキュリティレビュー指摘全解消(Login CSRF/RS256固定/exp・iat必須/Origin検証)。残タスク: Issue #61(ロール再検証、Phase Cで対応)、実Entra ID対話ログインE2E(ユーザー確認)、Phase C(epic #47)/D(#48)/E(#49)の実装、次回月曜cronの週次検証一気通貫確認。残課題: OpenAQ api_key_required=unknownのデータ側不整合(別対応)。",
+  "goal": "DONE (Batch 1+2 2026-12-08): 本番は Cloudflare Access 限定公開で Go。Batch 1: PR#98/#117/#118/#120-#124（DB是正・デプロイ自動化・週次PR統合・監視・セキュリティ・E2E/RBAC）。Batch 2: PR#125-#128（オフサイト退避/RPO-RTO/復元訓練・監視遷移/watchdog・CATALOG_COMMIT・監査client_ip・データ品質是正・負荷試験/SLO・IR訓練・OIDC readiness）。完全公開は残リスク4件の解消待ち。",
   "phase": "Monitor",
   "kpi": {
     "success_rate_target": 0.9,
@@ -19,8 +19,8 @@
     "repair_count": 0,
     "max_repair": 3,
     "same_error_limit": 2,
-    "last_stop_at": "2026-07-23T03:38:07.241Z",
-    "current_session_start_at": "2026-07-23T01:21:07.664Z",
+    "last_stop_at": "2026-12-07T21:45:00.000Z",
+    "current_session_start_at": "2026-12-07T14:09:00.000Z",
     "last_trigger": "manual"
   },
   "automation": {
@@ -50,10 +50,27 @@
     "PR#53: 週次検証データ2026-07-23の手動救済取込 + Actions PR作成権限有効化(ユーザー承認済み) (merged 2026-07-23, sha=0d19f36)",
     "PR#57: Phase A — Neon PostgreSQL基盤(スキーマ/移行スクリプト/読取API v1) (merged 2026-07-23, sha=5b1184e)。全50件round-trip照合+統合テスト7/7 PASS (2026-07-23ライブ検証)",
     "PR#58: PR#57 CodeRabbitフォローアップ6件+GIST index+EntraID secret保全 (merged 2026-07-23, sha=15dfa6c)",
-    "Issue #59(一部)/PR#60: Phase B — Entra ID OIDC(Code+PKCE)+5ロールRBAC+書込API+論理削除。Codex対抗レビュー・Login CSRF対策・RS256固定・Origin検証込み (merged 2026-07-23, sha=7436704)"
+    "Issue #59(一部)/PR#60: Phase B — Entra ID OIDC(Code+PKCE)+5ロールRBAC+書込API+論理削除。Codex対抗レビュー・Login CSRF対策・RS256固定・Origin検証込み (merged 2026-07-23, sha=7436704)",
+    "PR#98: auth fail-closed / DB-aware health / backup automation (merged 2026-12-07, sha=942e2e8)",
+    "PR#117: deploy_release.sh — migration/health/rollback automation (merged 2026-12-07, sha=36797f2)",
+    "PR#118: weekly verification catch-up 10 weeks, history 300 (merged 2026-12-07, sha=35406c1)",
+    "PR#120: monitoring/alerting + backup failure notification (merged 2026-12-07, sha=dabae7e)",
+    "PR#121: client IP trust boundary / loopback bind / secret scan (merged 2026-12-07, sha=3c52a52)",
+    "PR#122: September verification history backfill, history 390 (merged 2026-12-07, sha=3c20e63)",
+    "PR#123: business-flow E2E + RBAC 201-case matrix (merged 2026-12-07, sha=31e962a)",
+    "PR#124: production Go/No-Go + release notes (merged 2026-12-07, sha=a6fbccd)",
+    "PR#125: Entra ID OIDC readiness checker + CI hardening doc (merged 2026-12-08, sha=bb71135)",
+    "PR#126: data quality reconcile + load/SLO + IR drill (merged 2026-12-08, sha=1359c12)",
+    "PR#128: CATALOG_COMMIT embedding + audit client_ip (merged 2026-12-08, sha=a6e0d02)",
+    "PR#127: offsite backup + RPO/RTO + alert transitions + watchdog (merged 2026-12-08, sha=fbc0fbf)"
   ],
   "blocked_issues": [],
-  "pending_human_decision": [],
+  "pending_human_decision": [
+    "Issue #119: validate.yml の permissions + secret scan 適用（DSH self-evolutionポリシー承認待ち）",
+    "通知先Webhook URLの決定（~/.config/global-civil-api-catalog/monitor.conf）",
+    "クラウドオフサイト（rclone r2/minio）の宛先決定と承認",
+    "Entra ID OIDC 実ログイン検証（テナント資格情報）"
+  ],
   "learning": {
     "failure_patterns": [],
     "success_patterns": [
