@@ -188,3 +188,13 @@ def test_no_hardcoded_credentials() -> None:
     lowered = text.lower()
     for marker in ("password=", "postgres://", "postgresql://", "neondb_owner", "api_key"):
         assert marker not in lowered, f"release script must not embed {marker!r}"
+
+
+def test_takes_a_fresh_backup_after_migrations() -> None:
+    """A pre-migration dump no longer matches the schema (drill, 2026-12-08)."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "post-migration backup" in text
+    assert "db_backup.py" in text
+    # The backup is best-effort: a failure must not roll back a healthy code
+    # release. It is logged as a warning instead of calling fail().
+    assert "WARNING: post-migration backup failed" in text

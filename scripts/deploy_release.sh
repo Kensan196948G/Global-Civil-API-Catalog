@@ -147,6 +147,19 @@ else
   log "schema already at head (${HEAD_REV})"
 fi
 
+# A dump taken before a migration no longer matches the schema, so the next
+# restore drill would (correctly) fail against it — this actually happened on
+# 2026-12-08 (see reports/quality/2026-12-08-restore-drill.md). Whenever the
+# schema moved, leave behind a dump that matches it. A backup failure is
+# logged loudly but does not fail an otherwise healthy release; the monthly
+# drill and the alert path cover broken backups separately.
+if [[ "${CURRENT_REV}" != "${HEAD_REV}" && "${DRY_RUN}" -eq 0 ]]; then
+  log "taking post-migration backup"
+  if ! python3 scripts/db_backup.py --keep 14; then
+    log "WARNING: post-migration backup failed; run scripts/db_backup.py manually"
+  fi
+fi
+
 # --- release metadata ------------------------------------------------------
 # Before the restart, so the restarted unit serves the new commit in
 # GET /api/v1/health. On a failed release rollback() rewrites PREV's sha.
