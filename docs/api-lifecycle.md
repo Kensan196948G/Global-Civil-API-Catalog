@@ -120,3 +120,72 @@ ALTER TABLE catalog_entries
 
 `lifecycle_changed_at` という初期案のカラム名は `lifecycle_updated_at` に統一した
 （`entry_workflow.updated_at` や `catalog_entries.updated_at` との命名一貫性のため）。
+
+## 6. 🔄 検証結果にもとづくステータス是正（データ品質 H-9 / H-10）
+
+`data/api_catalog.json` の `last_checked_at` と `connection_status` は、検証バッチの
+実行だけでは更新されず、実態とずれることがあった。2026-12-08 の品質調査で次の2件を
+確認したため、`scripts/reconcile_catalog_status.py` で説明可能な形で是正する。
+
+- **H-9（鮮度の固定）**: `last_checked_at` が全50件 `2026-06-18` のまま固定され、
+  実際の最終確認日を反映していなかった。
+- **H-10（昇格漏れ）**: 最新の実接続検証が `success` なのに `connection_status` が
+  `調査中` / `接続候補` のまま残っていた（17件）。
+
+### 6.1 是正ルール
+
+| # | 対象           | 条件                                                              | 動作                                             |
+| - | -------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
+| 1 | `last_checked_at` | 最新の verification result が存在する                          | `verified_at` を **UTC 日付** に直して更新       |
+| 2 | `last_checked_at` | 最新の verification result が存在しない                        | **変更しない**（検証していない日付を書かない）   |
+| 3 | `connection_status` | 最新 result が `success` かつ status が `調査中` / `接続候補` | `接続検証済` へ昇格                              |
+| 4 | `connection_status` | 最新 result が `success` 以外                                  | **自動降格しない**（下記 6.2）                   |
+
+- 「最新」は `verification_results.json` の `verified_at` が最大のレコード。
+  同時刻の重複は入力順で後勝ち（`catalog_utils.latest_verification_by_api` と同一）。
+- `verified_at` にタイムゾーンが無い場合は UTC とみなす。既存データはすべて `+00:00` 付き。
+- 対象は台帳 JSON（`data/api_catalog.json`）であり、DB（`catalog_entries`）は
+  本スクリプトの対象外。本番DBへの反映は別途デプロイ手順で行う。
+
+### 6.2 自動降格しない方針
+
+最新の検証が `failure` / `warning` でも、**ステータスを自動で下げない**。
+
+- 「接続できなかった」と「利用をやめる」は別の判断であり、失敗＝降格と機械的に
+  決めると、一時的な障害やレート制限で運用中のAPIを候補へ落としてしまう。
+- 降格はビジネス判断（代替APIの有無、再検証結果、利用中プロジェクトへの影響）を
+  伴うため、人間のレビューを必須とする。
+- 代わりに、到達済みステータス（`接続検証済` / `実装接続済` / `本格利用候補`）に
+  非successの最新結果が付いているレコードを **warning として列挙** し、
+  レビュー対象として可視化する。
+
+### 6.3 実行手順
+
+`--dry-run` が既定で、`--write` を明示したときだけファイルを書き換える。
+
+```bash
+# 1) 変更内容の確認（書込なし）
+python scripts/reconcile_catalog_status.py
+
+# 2) 適用 → スコア再計算 → 帳票再生成 → 検証
+python scripts/reconcile_catalog_status.py --write
+python scripts/score_catalog.py --write
+python scripts/export_markdown.py
+python scripts/validate_catalog.py   # 0 warning であること
+```
+
+`--write` は冪等（2回目以降は変更0件）。昇格すると `business_fit_score` の
+`接続状態` 配点（`接続候補`=4 → `接続検証済`=7）と `priority` が変わるため、
+**必ず `score_catalog.py --write` と `export_markdown.py` を続けて実行**する。
+
+### 6.4 2026-12-08 の是正実績
+
+| 項目                              | 件数 |
+| --------------------------------- | ---- |
+| `last_checked_at` 更新            | 30   |
+| `接続候補` → `接続検証済` 昇格    | 17   |
+| 検証結果なしで不変                | 20   |
+| 降格候補（warning、自動適用なし） | 0    |
+
+昇格後も `接続候補` に残る2件は、最新結果が `success` でないため昇格条件を満たさない
+（`MLIT-REINFOLIB-LANDPRICE-001` = warning / `OSM-OVERPASS-001` = failure）。

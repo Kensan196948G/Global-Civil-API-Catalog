@@ -20,7 +20,7 @@
     "license_note": "出典「国土地理院」または「地理院タイル」の明示が必要。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "本格利用候補",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -111,7 +111,7 @@
     "license_note": "出典表記が必要。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
@@ -199,7 +199,7 @@
     "license_note": "出典表記が必要。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
@@ -288,7 +288,7 @@
     "license_note": "出典表記が必要。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "実装接続済",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -377,11 +377,11 @@
     "license_note": "出典表記が必要。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 100,
     "risk_note": "実験的提供範囲の確認が必要。",
     "target_projects": [
@@ -399,13 +399,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -432,11 +432,11 @@
         ]
       },
       "priority": {
-        "score": 82.1,
+        "score": 83.2,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 100×0.20",
           "対象案件 25×0.15"
         ]
@@ -465,7 +465,7 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "年次",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "本格利用候補",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -556,11 +556,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "数年",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 76,
+    "business_fit_score": 79,
     "integration_score": 97,
     "risk_note": "最新版と過年度の比較条件を確認する。",
     "target_projects": [
@@ -578,13 +578,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 76,
+        "score": 79,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(数年) +10",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -611,11 +611,11 @@
         ]
       },
       "priority": {
-        "score": 79.8,
+        "score": 80.8,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 76×0.35",
+          "事業適合度 79×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -643,11 +643,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "都市計画の詳細制限は別資料確認が必要。",
     "target_projects": [
@@ -665,13 +665,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -698,11 +698,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -730,11 +730,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "年次/随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "搬入ルート評価には道路幅員等の補助データが必要。",
     "target_projects": [
@@ -752,13 +752,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(年次/随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -785,11 +785,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -817,11 +817,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "近接施工判定には詳細な権利範囲確認が必要。",
     "target_projects": [
@@ -839,13 +839,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -872,11 +872,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -904,11 +904,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "港湾区域の定義差分を確認する。",
     "target_projects": [
@@ -926,13 +926,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -959,11 +959,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -991,11 +991,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "高さ制限等は別資料が必要。",
     "target_projects": [
@@ -1013,13 +1013,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1046,11 +1046,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -1078,7 +1078,7 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -1166,11 +1166,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 5,
-    "business_fit_score": 88,
+    "business_fit_score": 91,
     "integration_score": 97,
     "risk_note": "自治体更新とのタイムラグに注意。",
     "target_projects": [
@@ -1189,13 +1189,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 88,
+        "score": 91,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 2件 +14",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1222,11 +1222,11 @@
         ]
       },
       "priority": {
-        "score": 87.7,
+        "score": 88.8,
         "rank": 5,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 88×0.35",
+          "事業適合度 91×0.35",
           "連携実装性 97×0.20",
           "対象案件 50×0.15"
         ]
@@ -1254,11 +1254,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "対象地域と想定条件を明記する。",
     "target_projects": [
@@ -1276,13 +1276,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1309,11 +1309,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -1341,11 +1341,11 @@
     "license_note": "国土数値情報の利用約款に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "沿岸・港湾案件で優先確認する。",
     "target_projects": [
@@ -1363,13 +1363,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1396,11 +1396,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
@@ -1428,7 +1428,7 @@
     "license_note": "ハザードマップポータルの利用条件と出典表記に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "実装接続済",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -1515,11 +1515,11 @@
     "license_note": "ハザードマップポータルの利用条件と出典表記に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 100,
     "risk_note": "正式レイヤIDの確認が必要。",
     "target_projects": [
@@ -1538,13 +1538,13 @@
     "sample_endpoint": "https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/10/909/403.png",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1571,11 +1571,11 @@
         ]
       },
       "priority": {
-        "score": 82.1,
+        "score": 83.2,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 100×0.20",
           "対象案件 25×0.15"
         ]
@@ -1602,11 +1602,11 @@
     "license_note": "ハザードマップポータルの利用条件と出典表記に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 100,
     "risk_note": "正式レイヤIDの確認が必要。",
     "target_projects": [
@@ -1625,13 +1625,13 @@
     "sample_endpoint": "https://disaportaldata.gsi.go.jp/raster/04_tsunami_newlegend_data/10/909/403.png",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1658,11 +1658,11 @@
         ]
       },
       "priority": {
-        "score": 82.1,
+        "score": 83.2,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 100×0.20",
           "対象案件 25×0.15"
         ]
@@ -1689,11 +1689,11 @@
     "license_note": "ハザードマップポータルの利用条件と出典表記に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 100,
     "risk_note": "正式レイヤIDの確認が必要。",
     "target_projects": [
@@ -1712,13 +1712,13 @@
     "sample_endpoint": "https://disaportaldata.gsi.go.jp/raster/03_hightide_l2_shinsuishin_data/10/909/403.png",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -1745,11 +1745,11 @@
         ]
       },
       "priority": {
-        "score": 82.1,
+        "score": 83.2,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 100×0.20",
           "対象案件 25×0.15"
         ]
@@ -1777,7 +1777,7 @@
     "license_note": "不動産情報ライブラリのAPI利用条件を確認する。",
     "commercial_use": "unknown",
     "update_frequency": "年次",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続候補",
     "trust_rank": "B",
     "connection_priority": 3,
@@ -2274,7 +2274,7 @@
     "license_note": "PLATEAUの利用規約と各データセットの条件に従う。",
     "commercial_use": "allowed",
     "update_frequency": "年次/随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -2361,11 +2361,11 @@
     "license_note": "PLATEAUの利用規約に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 87,
     "risk_note": "SDKバージョンとの互換性を確認する。",
     "target_projects": [
@@ -2383,13 +2383,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -2416,11 +2416,11 @@
         ]
       },
       "priority": {
-        "score": 79.5,
+        "score": 80.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 87×0.20",
           "対象案件 25×0.15"
         ]
@@ -2447,7 +2447,7 @@
     "license_note": "気象庁ホームページの利用規約に従う。",
     "commercial_use": "allowed",
     "update_frequency": "定時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "本格利用候補",
     "trust_rank": "A",
     "connection_priority": 5,
@@ -2534,11 +2534,11 @@
     "license_note": "気象庁ホームページの利用規約に従う。",
     "commercial_use": "allowed",
     "update_frequency": "短周期",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 100,
     "risk_note": "URL時刻生成と仕様変更リスクに注意。",
     "target_projects": [
@@ -2557,13 +2557,13 @@
     "sample_endpoint": "https://www.jma.go.jp/bosai/amedas/data/latest_time.txt",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(短周期) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -2590,11 +2590,11 @@
         ]
       },
       "priority": {
-        "score": 82.1,
+        "score": 83.2,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 100×0.20",
           "対象案件 25×0.15"
         ]
@@ -2620,11 +2620,11 @@
     "license_note": "気象庁ホームページの利用規約に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 5,
-    "business_fit_score": 88,
+    "business_fit_score": 91,
     "integration_score": 100,
     "risk_note": "防災用途では最新性と責任範囲を明記する。",
     "target_projects": [
@@ -2644,13 +2644,13 @@
     "sample_endpoint": "https://www.jma.go.jp/bosai/warning/data/warning/130000.json",
     "score_breakdown": {
       "business_fit": {
-        "score": 88,
+        "score": 91,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(随時) +15",
           "対象案件 2件 +14",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -2677,11 +2677,11 @@
         ]
       },
       "priority": {
-        "score": 88.3,
+        "score": 89.3,
         "rank": 5,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 88×0.35",
+          "事業適合度 91×0.35",
           "連携実装性 100×0.20",
           "対象案件 50×0.15"
         ]
@@ -3458,7 +3458,7 @@
     "license_note": "Open Database Licenseとタイル/API利用ポリシーに従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続候補",
     "trust_rank": "A",
     "connection_priority": 4,
@@ -3796,7 +3796,7 @@
     "license_note": "NWS API利用条件とUser-Agent要件に従う。",
     "commercial_use": "allowed",
     "update_frequency": "随時",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
@@ -3966,7 +3966,7 @@
     "license_note": "USGS利用条件に従う。",
     "commercial_use": "allowed",
     "update_frequency": "短周期/日次",
-    "last_checked_at": "2026-06-18",
+    "last_checked_at": "2026-12-07",
     "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
@@ -4051,11 +4051,11 @@
     "license_note": "USGS利用条件に従う。",
     "commercial_use": "allowed",
     "update_frequency": "リアルタイム",
-    "last_checked_at": "2026-06-18",
-    "connection_status": "接続候補",
+    "last_checked_at": "2026-12-07",
+    "connection_status": "接続検証済",
     "trust_rank": "A",
     "connection_priority": 4,
-    "business_fit_score": 81,
+    "business_fit_score": 84,
     "integration_score": 97,
     "risk_note": "国内地震情報とは用途を分ける。",
     "target_projects": [
@@ -4073,13 +4073,13 @@
     "production_imported_at": "2026-07-04",
     "score_breakdown": {
       "business_fit": {
-        "score": 81,
+        "score": 84,
         "factors": [
           "提供元種別(government) +30",
           "商用利用(allowed) +25",
           "更新頻度(リアルタイム) +15",
           "対象案件 1件 +7",
-          "接続状態(接続候補) +4"
+          "接続状態(接続検証済) +7"
         ]
       },
       "integration": {
@@ -4106,11 +4106,11 @@
         ]
       },
       "priority": {
-        "score": 81.5,
+        "score": 82.5,
         "rank": 4,
         "factors": [
           "信頼度 100×0.30",
-          "事業適合度 81×0.35",
+          "事業適合度 84×0.35",
           "連携実装性 97×0.20",
           "対象案件 25×0.15"
         ]
