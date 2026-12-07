@@ -57,6 +57,7 @@ def record_audit(
     diff: dict[str, Any] | None = None,
     reason: str | None = None,
     request_id: str | None = None,
+    client_ip: str | None = None,
 ) -> None:
     session.add(
         AuditLog(
@@ -67,6 +68,7 @@ def record_audit(
             diff=diff,
             reason=reason,
             request_id=request_id,
+            client_ip=client_ip,
         )
     )
 

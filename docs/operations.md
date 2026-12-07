@@ -148,10 +148,38 @@ scripts/deploy_release.sh             # 本番反映
 
 - `origin/main` へ ff-only。tracked 変更が残っている場合は **拒否** される
 - `alembic current` と `heads` を比較し、未適用なら `upgrade head`
+- 再起動の**直前**に `~/.config/global-civil-api-catalog/release.conf` へ
+  `CATALOG_COMMIT=<40桁sha>` を原子的に書き込む（下記「🔖 デプロイ commit の可視化」）
 - web/api を再起動し、`scripts/health_check.py` が green になるまで待機
-- 失敗時は直前 commit へ戻して再起動（DB downgrade は自動化しない・手動判断）
+- 失敗時は直前 commit へ戻して再起動（`release.conf` も PREV の sha に書き戻す。DB downgrade は自動化しない・手動判断）
 - 公開URLは 200/301/302/401/403 を「到達OK」と判定（Cloudflare Access の 302 対応）
 - 履歴: `~/.local/state/global-civil-api-catalog/deploys.log`
+
+### 🔖 デプロイ commit の可視化（CATALOG_COMMIT）
+
+`GET /api/v1/health` の `commit` を「実際にデプロイされている commit」にする仕組み。
+それまでは `CATALOG_COMMIT` 未設定で常に `"commit": "unknown"` だった。
+
+- **書き込み先**: `~/.config/global-civil-api-catalog/release.conf`（`chmod 600`、Git 管理外）
+- **書き込み主体**: `scripts/deploy_release.sh` のみ。再起動の前に書くため、
+  起動した API は新しい sha を返せる。`--dry-run` では **書かない**
+- **分離**: `local-db.conf`（`CATALOG_DATABASE_URL`）は source するだけで一切書き換えない。
+  デプロイが DB 接続設定を壊すことはない
+- **読み込み**: `deploy/global-civil-api-catalog-api.service` の
+  `EnvironmentFile=-%h/.config/global-civil-api-catalog/release.conf`（`-` 付き＝不在でも起動可）
+- **フォーマット**: `deploy/api-release.conf.example` 参照。値は 40 桁 SHA のみで秘密情報を書かない
+- **ロールバック時**: スクリプトが `CATALOG_COMMIT=<PREV>` に書き戻してから再起動する
+
+```bash
+# 反映後の確認（commit が target の sha と一致すること）
+git rev-parse HEAD
+curl -s http://127.0.0.1:49232/api/v1/health
+# {"status":"ok","database":"ok","env":"production","commit":"<40桁sha>"}
+```
+
+> ⚠️ unit を更新した PR を反映する最初の 1 回だけは、`release.conf` の行を反映するために
+> `deploy/install-systemd-units.sh`（または `systemctl --user daemon-reload` ＋ unit 再配置）が必要。
+> 未反映でも `commit: unknown` に戻るだけでサービスは動作する（後方互換）。
 
 ### 🔧 手動で同じことをする場合
 
@@ -167,12 +195,18 @@ git pull --ff-only origin main
 set -a; . ~/.config/global-civil-api-catalog/local-db.conf; set +a
 python -m alembic upgrade head
 
+# デプロイ commit の可視化（deploy script は再起動前に自動で行う）
+mkdir -p ~/.config/global-civil-api-catalog
+( umask 077; printf 'CATALOG_COMMIT=%s\n' "$(git rev-parse HEAD)" \
+    > ~/.config/global-civil-api-catalog/release.conf )
+
 # サービス再起動（web/api のみ。トンネルは対象外）
 systemctl --user restart global-civil-api-catalog-web.service global-civil-api-catalog-api.service
 
 # smoke
 python3 scripts/health_check.py
-curl http://127.0.0.1:49232/api/v1/health   # status=ok / database=ok を確認
+curl -s http://127.0.0.1:49232/api/v1/health   # status=ok / database=ok を確認
+# commit が上で書いた sha と一致すること（unit が release.conf を読めている証拠）
 ```
 
 > 🗄️ 本番DBは **ローカル PostgreSQL**（Unix socket peer 認証）。
@@ -185,6 +219,9 @@ curl http://127.0.0.1:49232/api/v1/health   # status=ok / database=ok を確認
 
 ```bash
 git checkout <直前の tag または commit SHA>
+# health の commit も戻す（deploy script は自動で書き戻す）
+( umask 077; printf 'CATALOG_COMMIT=%s\n' "$(git rev-parse HEAD)" \
+    > ~/.config/global-civil-api-catalog/release.conf )
 systemctl --user restart global-civil-api-catalog-web.service global-civil-api-catalog-api.service
 ```
 

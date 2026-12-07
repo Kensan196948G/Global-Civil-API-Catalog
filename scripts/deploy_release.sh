@@ -10,6 +10,8 @@
 #   * migrations are applied as part of the release, not remembered by hand
 #   * a release either ends healthy or is rolled back and reported
 #   * no secret is ever printed; the DB URL only reaches alembic via env
+#   * the deployed commit is published to /api/v1/health (CATALOG_COMMIT in
+#     ~/.config/global-civil-api-catalog/release.conf, read by the unit)
 #
 # Usage:
 #   scripts/deploy_release.sh                 # deploy origin/main
@@ -60,9 +62,31 @@ run() {
   fi
 }
 
+# Publish the deployed commit for /api/v1/health (CATALOG_COMMIT). Written
+# BEFORE the restart so the unit's EnvironmentFile picks it up, and atomically
+# (tmp + rename, 0600) so a half-written file is never read. local-db.conf is
+# untouched: this is a separate file on purpose.
+write_release_conf() {
+  local sha="$1"
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    log "dry-run: would write CATALOG_COMMIT=${sha} to ${RELEASE_CONF}"
+    return 0
+  fi
+  (
+    umask 077
+    mkdir -p "$(dirname "${RELEASE_CONF}")"
+    printf 'CATALOG_COMMIT=%s\n' "${sha}" > "${RELEASE_CONF}.tmp.$$"
+    mv "${RELEASE_CONF}.tmp.$$" "${RELEASE_CONF}"
+  )
+  log "release metadata: CATALOG_COMMIT=${sha} -> ${RELEASE_CONF}"
+}
+
 STATE_DIR="${HOME}/.local/state/global-civil-api-catalog"
 DEPLOY_LOG="${STATE_DIR}/deploys.log"
 ENV_CONF="${CATALOG_ENV_CONF:-${HOME}/.config/global-civil-api-catalog/local-db.conf}"
+# Deployed-commit metadata for /api/v1/health. Deliberately a SEPARATE file:
+# local-db.conf carries the DB URL and must never be rewritten by a deploy.
+RELEASE_CONF="${CATALOG_RELEASE_CONF:-${HOME}/.config/global-civil-api-catalog/release.conf}"
 SYSTEMD_ENV=(XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus")
 
 cd "${REPO_ROOT}"
@@ -123,6 +147,11 @@ else
   log "schema already at head (${HEAD_REV})"
 fi
 
+# --- release metadata ------------------------------------------------------
+# Before the restart, so the restarted unit serves the new commit in
+# GET /api/v1/health. On a failed release rollback() rewrites PREV's sha.
+write_release_conf "${TARGET}"
+
 # --- restart + verified health --------------------------------------------
 restart_services() {
   run systemctl --user restart global-civil-api-catalog-web.service
@@ -147,6 +176,8 @@ rollback() {
   else
     git checkout --detach "${PREV}" >/dev/null
   fi
+  # The running code is PREV again, so health must report PREV, not TARGET.
+  write_release_conf "${PREV}"
   restart_services || true
   log "code rolled back; if migrations were applied, downgrade them manually (alembic downgrade)"
 }
