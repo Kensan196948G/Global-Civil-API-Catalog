@@ -1,0 +1,14 @@
+# monitor_health.py / global-civil-api-catalog-alert@.service の環境変数。
+# このファイルはテンプレートであり、実値を書かない（コミット対象）。
+#
+# 実ファイルの置き場所（Git 管理外・システムにも repo にも入れない）:
+#   Linux: ~/.config/global-civil-api-catalog/monitor.conf   (chmod 600)
+#
+# monitor.service / alert@.service は
+#   EnvironmentFile=-%h/.config/global-civil-api-catalog/monitor.conf
+# を参照する。ファイルが無い場合は「通知先なし」として監視だけが動く。
+#
+# 値は `{"text": "..."}` を JSON POST で受け付ける Slack / Teams 互換の
+# Incoming Webhook URL。URL 自体が資格情報なので、CLI 引数や journal に
+# 出さないこと（本スクリプトは環境変数からのみ読む）。
+CATALOG_ALERT_WEBHOOK_URL=
