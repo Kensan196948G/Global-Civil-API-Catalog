@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import ipaddress
 import json
 import os
 import socket
@@ -282,9 +283,14 @@ class CatalogHandler(SimpleHTTPRequestHandler):
             for key, value in self.headers.items()
             if key.lower() not in _HOP_BY_HOP_HEADERS and key.lower() != "host"
         }
-        # The api_v1 rate limiter keys login attempts by the real client IP.
-        forwarded = self.headers.get("X-Forwarded-For")
         client = self.client_address[0]
+        # api_v1 resolves the real client from Cloudflare's CF-Connecting-IP
+        # (CATALOG_TRUST_CLOUDFLARE); a remote client must never be able to
+        # inject that header into a proxy that is not on loopback itself.
+        request_headers = drop_untrusted_client_ip_header(request_headers, client)
+        # X-Forwarded-For is retained for observability only. api_v1 does not
+        # use it for rate limiting or auditing because it is client-controlled.
+        forwarded = self.headers.get("X-Forwarded-For")
         request_headers["X-Forwarded-For"] = (
             f"{forwarded}, {client}" if forwarded else client
         )
@@ -525,9 +531,34 @@ def detect_lan_ip() -> str:
 LOOPBACK_HOSTS = {"localhost", "::1"}
 
 
+def is_loopback_address(value: str) -> bool:
+    """True for a loopback IP literal (127/8, ::1, or an IPv4-mapped loopback)."""
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return address.is_loopback
+
+
 def is_loopback_host(host: str) -> bool:
     """True for bind addresses that only resolve locally (localhost, ::1, 127/8)."""
-    return host in LOOPBACK_HOSTS or host.startswith("127.")
+    return host in LOOPBACK_HOSTS or is_loopback_address(host)
+
+
+def drop_untrusted_client_ip_header(headers: dict[str, str], peer_ip: str) -> dict[str, str]:
+    """Strip CF-Connecting-IP unless the immediate peer is loopback.
+
+    The tunnel is the only writer that speaks to this proxy from loopback, so a
+    non-loopback peer means the header came from the client itself and must not
+    reach api_v1 (where it would become the rate-limit / audit identity).
+    """
+    if is_loopback_address(peer_ip):
+        return headers
+    return {
+        key: value for key, value in headers.items() if key.lower() != "cf-connecting-ip"
+    }
 
 
 def format_startup_banner(host: str, port: int, lan_ip: str) -> str:

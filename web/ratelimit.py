@@ -2,8 +2,10 @@
 
 The deployment runs a single uvicorn worker behind the static reverse proxy
 (web/server.py), so an in-memory counter is sufficient. Login attempts are
-keyed by the proxied client IP (X-Forwarded-For); write operations are keyed
-by the session id / client IP as a fallback.
+keyed by the client IP resolved in ``web.api_v1._client_ip`` (Cloudflare's
+CF-Connecting-IP only from a trusted loopback tunnel); write operations are
+keyed by the session id / client IP as a fallback. ``X-Forwarded-For`` is
+deliberately never used as a key.
 """
 
 from __future__ import annotations
