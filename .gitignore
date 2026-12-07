@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 *.pyc
 .coverage
+*.egg-info/
 
 # ClaudeOS / Codex agent runtime artifacts (tool-generated, session-scoped)
 .agents/
