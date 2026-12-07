@@ -125,6 +125,11 @@ def _client_ip(request: Request) -> str:
     return resolve_client_ip(peer_host, request.headers)
 
 
+def get_client_ip(request: Request) -> str:
+    """FastAPI dependency: audited client IP (same trust boundary as rate limiting)."""
+    return _client_ip(request)
+
+
 @app.middleware("http")
 async def rate_limit_middleware(request, call_next):
     """Login is limited per client IP; mutations per session (fallback IP)."""
@@ -407,6 +412,7 @@ def try_it(
     payload: TryItRequest,
     actor: UserSession = Depends(require_editor),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     """Editor-only safe execution of a public endpoint (issue #66 backend).
 
@@ -434,6 +440,7 @@ def try_it(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_TRY_IT,
         diff={
             "url": payload.url,
@@ -558,6 +565,7 @@ def _create_entry_record(
     session: Session,
     payload: EntryCreate,
     actor: UserSession,
+    client_ip: str | None = None,
 ) -> CatalogEntry:
     """Shared create path: validation, draft workflow, snapshot, audit."""
     if session.get(CatalogEntry, payload.id) is not None:
@@ -575,6 +583,7 @@ def _create_entry_record(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_CREATE,
         record_id=entry.id,
         diff=field_diff({}, entry_snapshot_dict(entry)),
@@ -588,8 +597,9 @@ def create_entry(
     payload: EntryCreate,
     actor: UserSession = Depends(require_editor),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
-    entry = _create_entry_record(session, payload, actor)
+    entry = _create_entry_record(session, payload, actor, client_ip)
     session.commit()
     dispatch_webhooks(
         session,
@@ -640,6 +650,7 @@ def import_openapi(
     payload: OpenApiImportRequest,
     actor: UserSession = Depends(require_editor),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     """Import an OpenAPI 3.x document as draft entries (issue #65, MVP)."""
     candidates, errors = build_candidates(payload.spec, max_candidates=payload.max_candidates)
@@ -697,12 +708,13 @@ def import_openapi(
                 "reason": f"{payload.reason} (OpenAPI import: {payload.name})",
             }
         )
-        entry = _create_entry_record(session, create, actor)
+        entry = _create_entry_record(session, create, actor, client_ip)
         created.append({"id": entry.id, "name": entry.name, "workflow_state": "draft"})
     record_audit(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_OPENAPI_IMPORT,
         diff={
             "source_name": payload.name,
@@ -732,6 +744,7 @@ def update_entry(
     payload: EntryPatch,
     actor: UserSession = Depends(require_editor),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     # FOR UPDATE serialises all writers per record (adversarial review:
     # non-atomic version numbering under concurrency).
@@ -765,6 +778,7 @@ def update_entry(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_UPDATE,
         record_id=entry.id,
         diff=field_diff(before, entry_snapshot_dict(entry)),
@@ -796,6 +810,7 @@ def delete_entry(
     reason: str = Query(min_length=1, max_length=1000),
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> None:
     """FR-012: admin-only logical delete; the row and its history remain."""
     entry = session.get(CatalogEntry, entry_id, with_for_update=True)
@@ -815,6 +830,7 @@ def delete_entry(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_DELETE,
         record_id=entry.id,
         diff={
@@ -877,6 +893,7 @@ def transition_entry(
     payload: TransitionRequest,
     actor: UserSession = Depends(require_staff),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     # Lock order (entry -> workflow) matches the other mutating endpoints so
     # concurrent transitions serialise instead of overwriting each other
@@ -903,6 +920,7 @@ def transition_entry(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_TRANSITION,
         record_id=entry_id,
         diff={"state": {"before": before_state, "after": rule["to"]}},
@@ -947,6 +965,7 @@ def transition_lifecycle(
     payload: LifecycleTransitionRequest,
     actor: UserSession = Depends(require_editor),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     """Move an entry's API-definition lifecycle status (design §5, issue #48).
 
@@ -978,6 +997,7 @@ def transition_lifecycle(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_LIFECYCLE_TRANSITION,
         record_id=entry_id,
         diff={"lifecycle_status": {"before": before, "after": payload.lifecycle_status}},
@@ -1050,6 +1070,7 @@ def restore_entry(
     payload: RestoreRequest,
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     """Admin-only restore from a stored version; also revives a logically
     deleted entry (design §4.2 復元). Restored content re-enters the
@@ -1089,6 +1110,7 @@ def restore_entry(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_RESTORE,
         record_id=entry_id,
         diff=field_diff(before, entry_snapshot_dict(entry)),
@@ -1269,6 +1291,7 @@ def create_webhook(
     payload: WebhookCreate,
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     _validate_webhook_events(payload.events)
     reason = validate_public_url(payload.url, resolve=False)
@@ -1288,6 +1311,7 @@ def create_webhook(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_WEBHOOK_SUBSCRIBE,
         record_id=subscription.id,
         diff={"name": payload.name, "url": payload.url, "events": payload.events},
@@ -1303,6 +1327,7 @@ def update_webhook(
     payload: WebhookPatch,
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     subscription = session.get(WebhookSubscription, webhook_id, with_for_update=True)
     if subscription is None:
@@ -1335,6 +1360,7 @@ def update_webhook(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_WEBHOOK_UPDATE,
         record_id=subscription.id,
         diff=changes,
@@ -1350,6 +1376,7 @@ def delete_webhook(
     reason: str = Query(min_length=1, max_length=1000),
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> None:
     subscription = session.get(WebhookSubscription, webhook_id)
     if subscription is None:
@@ -1358,6 +1385,7 @@ def delete_webhook(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_WEBHOOK_UNSUBSCRIBE,
         record_id=subscription.id,
         diff={"name": subscription.name, "url": subscription.url},
@@ -1372,6 +1400,7 @@ def test_webhook(
     webhook_id: str,
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, str]:
     subscription = session.get(WebhookSubscription, webhook_id)
     if subscription is None:
@@ -1385,6 +1414,7 @@ def test_webhook(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_WEBHOOK_TEST,
         record_id=subscription.id,
         diff={"delivery_id": delivery_id, "status": status},
@@ -1410,6 +1440,7 @@ def revoke_sessions(
     payload: SessionRevokeRequest,
     actor: UserSession = Depends(require_admin),
     session: Session = Depends(get_session),
+    client_ip: str = Depends(get_client_ip),
 ) -> dict[str, Any]:
     """Immediately invalidate every session of ``user_sub`` (Catalog.Admin
     only). Use after disabling an account or changing its role outside the
@@ -1422,6 +1453,7 @@ def revoke_sessions(
         session,
         actor=actor.user_sub,
         actor_roles=actor.roles,
+        client_ip=client_ip,
         action=ACTION_SESSIONS_REVOKED,
         record_id=user_sub,
         diff={"revoked_count": revoked},

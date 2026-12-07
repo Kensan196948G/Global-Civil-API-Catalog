@@ -161,6 +161,11 @@ class AuditLog(Base):
     diff: Mapped[dict | None] = mapped_column(JSONB)
     reason: Mapped[str | None] = mapped_column(Text)
     request_id: Mapped[str | None] = mapped_column(Text)
+    # Resolved by ``web/api_v1.py::_client_ip`` (Cloudflare header only behind
+    # the loopback tunnel, never X-Forwarded-For). NULL for audits raised
+    # outside an HTTP request (batch jobs, seed scripts) and for rows written
+    # before migration ``20261207_09``.
+    client_ip: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (Index("ix_audit_log_record_id_at", "record_id", "at"),)
 
