@@ -9,6 +9,11 @@ Documentation=file:///home/kensan/Projects/Mirai-DX-Project/Global-Civil-API-Cat
 # 注意: 保存先は既定で $HOME/backups/global-civil-api-catalog。同一ホスト内で
 # あるため、ホスト障害時にはバックアップごと失われる。外部退避と RPO/RTO の
 # 決定は docs/backup-restore.md の「残課題」のままである。
+# 失敗通知（2026-12-07 追加）: バックアップが failed になった時だけアラート用
+# テンプレート unit を起動する。ExecStart・スケジュール・タイマーには影響しない。
+# 通知先（CATALOG_ALERT_WEBHOOK_URL）が未設定なら alert unit は静かに成功する。
+# unit 名が "....service.service" に二重化しないよう %N（接尾辞なし）を使う。
+OnFailure=global-civil-api-catalog-alert@%N.service
 After=network-online.target
 
 [Service]
