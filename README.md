@@ -210,11 +210,26 @@ flowchart LR
 
 Web UIの `Exports` では、各成果物を画面で開くか、ファイルとしてダウンロードできます。
 
+### 🔄 台帳ステータスの是正（検証結果 → 台帳）
+
+最新の検証結果にもとづいて `last_checked_at` を更新し、`success` 済みの
+`調査中` / `接続候補` を `接続検証済` へ昇格します（自動降格はしません）。
+
+```bash
+python scripts/reconcile_catalog_status.py            # dry-run（既定・書込なし）
+python scripts/reconcile_catalog_status.py --write    # 台帳を更新
+python scripts/score_catalog.py --write               # スコア再計算（昇格後は必須）
+python scripts/export_markdown.py                     # 帳票再生成
+python scripts/validate_catalog.py                    # 0 warning を確認
+```
+
+ルールと実績は [APIライフサイクル](docs/api-lifecycle.md) §6 を参照。
+
 ## ⚠️ 既知の制約
 
 | 区分                  | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📚 台帳カバレッジ     | 登録50件・検証結果30件。接続検証済ステータスは7件、本格利用候補は3件のみ。多くのデータは今後の検証待ち                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 📚 台帳カバレッジ     | 登録50件・検証結果30件。接続検証済ステータスは23件、本格利用候補は3件、未検証20件は今後の検証待ち（2026-12-08 に検証結果から自動是正。詳細は `docs/api-lifecycle.md` §6）                                                                                                                                                                                                                                                                                                                                                            |
 | 🔑 認証・アクセス制御 | 静的 Web UI（`web/server.py`）自体はログイン機構を持たず、社内 LAN + 外部公開時は Cloudflare Access（One-Time PIN）で保護する。API v1 レイヤ（`web/api_v1.py`）はログイン認証 + 5 ロール RBAC を実装済みで、書込系（登録・更新・論理削除）は認証必須。認証方式は既定で**ローカルユーザー/パスワード**（`scripts/create_local_user.py` で管理・5回失敗で15分ロック）、`CATALOG_AUTH_MODE=oidc` 設定時のみ Entra ID OIDC（詳細: `docs/entra-id-setup.md`）。ロールごとに許可される API 操作の一覧は `docs/rbac-role-matrix.md` を参照 |
 | 🧪 テスト網羅性       | 約200件のテストを実装（DB 依存テストは CI の PostgreSQL でも実行、Playwright E2E は専用 CI ジョブで実行）。コネクタ単位のカバレッジは限定的                                                                                                                                                                                                                                                                                                                                                                                         |
 | 🔍 静的解析           | CI に lint (ruff)・型チェック (mypy)・依存関係セキュリティスキャン (pip-audit) を追加済み                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -253,6 +268,8 @@ bash scripts/run_demo_stack.sh stop    # 停止（デモ用コンテナ/プロ�
 | [技術スタック](docs/technical-stack.md)                      | IT部門・開発者 | 構成、コマンド、Docker、CI     |
 | [運用メモ](docs/operations.md)                               | IT運用管理者   | systemd、Docker、固定ポート    |
 | [接続検証計画](docs/verification-plan.md)                    | 技術者・IT部門 | 検証対象、判定、保存ルール     |
+| [APIライフサイクル](docs/api-lifecycle.md)                   | 技術者・IT部門 | 状態遷移、台帳ステータス是正   |
+| [SLO](docs/slo.md)                                           | IT部門・運用   | 可用性・性能・RPO/RTO の目標   |
 | [利用方針](docs/usage-policy.md)                             | 全利用者       | データ登録、秘密情報、利用条件 |
 | [要件定義書](Global-Civil-API-Catalog_要件定義書.md)         | 企画・管理者   | 目的、スコープ、受入条件       |
 | [詳細仕様設計書](Global-Civil-API-Catalog_詳細仕様設計書.md) | 技術者・開発者 | データ設計、API設計、将来構成  |
