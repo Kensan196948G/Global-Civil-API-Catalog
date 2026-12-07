@@ -37,7 +37,8 @@ Certificates & secrets → New client secret。値は発行直後にのみ表示
 | `ENTRA_CLIENT_ID`      | Application (client) ID                                                                    |
 | `ENTRA_CLIENT_SECRET`  | 手順 2 のシークレット値                                                                    |
 | `CATALOG_BASE_URL`     | 公開ベース URL（既定 `http://localhost:49232`。https のとき Secure cookie が有効化される） |
-| `CATALOG_DATABASE_URL` | Neon 接続文字列（`postgresql+psycopg://` 形式）                                            |
+| `CATALOG_DATABASE_URL` | PostgreSQL 接続文字列（本番は Unix socket peer: `postgresql+psycopg:///global_civil_api_catalog`） |
+| `CATALOG_AUTH_MODE`    | `local` / `oidc` を明示（未設定なら ENTRA_TENANT_ID の有無で自動判定）                    |
 
 ## 5. 動作確認
 
@@ -47,6 +48,27 @@ uvicorn web.api_v1:app --port 49232
 # http://localhost:49232/auth/me で {sub, name, roles} を確認
 # http://localhost:49232/auth/logout でサインアウト
 ```
+
+### 5.1 本番投入前の readiness チェック（2026-12-07 追加）
+
+ネットワークに触れず、秘密値を出力せずに設定の完全性だけを検査する:
+
+```bash
+python3 scripts/check_oidc_config.py            # 人間向け
+python3 scripts/check_oidc_config.py --json     # CI/監査向け
+python3 scripts/check_oidc_config.py --allow-local  # ローカル認証を意図的に許容
+```
+
+| exit | 意味 |
+| ---: | --- |
+| 0 | OIDC 設定が完全（または `--allow-local` で local を明示許容） |
+| 1 | 不整合（部分設定・GUID形式不正・非localhostでhttp） |
+| 2 | local モードのまま（本番切替の意思決定が必要） |
+
+> 📌 2026-12-07 時点の本番は **local モード**（= exit 2）。OIDC へ切り替える際は、
+> `ENTRA_*` と `CATALOG_BASE_URL=https://api.mirai-dx-platform.com` を設定し、
+> `check_oidc_config.py` が 0 を返すことを確認してから `CATALOG_AUTH_MODE=oidc` を有効化する。
+> 実ログイン検証（テナント資格情報が必要）は次バッチの人間確認項目。
 
 ## 6. 実装済みのセキュリティ特性（design §3.3）
 
