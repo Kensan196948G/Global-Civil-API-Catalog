@@ -20,24 +20,43 @@
 >   `gcac-20261207-142505.dump` を取得し、`pg_restore` で 11 テーブルの可読性を実測確認した。
 > - バックアップ失敗時は `OnFailure=global-civil-api-catalog-alert@%N.service` により通知経路へ入る
 >   （通知先未設定なら静かにスキップ）。
-> - **残課題は変わらず**: 保存先が同一ホスト内のため、オフサイト退避と RPO/RTO の決定が完全公開の前提条件。
+>
+> **2026-12-07 更新（Batch 2 / task-5: オフサイト退避・RPO/RTO・復元訓練）**
+> - **オフサイト退避を実装**。`scripts/backup_offsite.sh` が日次 04:10 JST に
+>   最新 dump を別物理ディスク `/dev/sda1`（`/mnt/storage/backups-staging`）へ
+>   rsync し、**転送先から読み戻した sha256 の一致**と `pg_restore --list` の
+>   成功を確認する。実測: `gcac-20261207-142505.dump`（32,723 bytes /
+>   sha256 `27aff978…fab824`）を転送し、11 テーブル可読を確認（転送先 10 世代）。
+> - **RPO=24h / RTO=2h（目標）** を定義（§1.1）。
+> - **復元訓練を自動化**（`scripts/restore_drill.sh`）し、同日 1 回実行。
+>   スクラッチDB `gcac_restore_drill` へ復元し、public 10 テーブル + `alembic_version`
+>   の全件一致を確認（§3.3）。本番DBは `count(*)` の読み取りのみ。
+> - 同一ホスト障害の弱点は「別ディスク」で緩和したが、**クラウド退避は Lead 承認待ち**
+>   （§5）。
 
 ## 1. バックアップ構成
 
 | 層 | 媒体 | 頻度 | 保持 | 実装 |
 |---|---|---|---|---|
-| DB データ | `scripts/db_backup.py` → `pg_dump --format=custom` | 日次 03:40 JST | 14世代 | `global-civil-api-catalog-db-backup.timer` |
+| DB データ（一次） | `scripts/db_backup.py` → `pg_dump --format=custom` | 日次 03:40 JST | 14世代 | `global-civil-api-catalog-db-backup.timer` |
+| **DB データ（オフサイト）** | **別物理ディスク `/dev/sda1`**（既定）。rclone でクラウドへ変更可 | **日次 04:10 JST** | 転送元と同数（削除なし） | `global-civil-api-catalog-offsite-backup.timer` |
 | 台帳 JSON スナップショット | Git（`data/`・`export/`） | 週次検証 workflow で PR 化 | Git 履歴に準ずる | `.github/workflows/scheduled-verify.yml` |
 | JSON＋成果物のコピー | `scripts/backup_catalog.py` | 任意 | 任意 | 手動実行 |
 | ソース・文書・設定 | Git/GitHub | コミット時 | リポジトリ | — |
 
 保存先の既定: `~/backups/global-civil-api-catalog/gcac-<UTC時刻>.dump`（＋ `.sha256`）
 変更する場合: `CATALOG_BACKUP_DIR` または `--dest`。
+オフサイト転送先の既定: `local:/mnt/storage/backups-staging/global-civil-api-catalog`
+変更する場合: `CATALOG_OFFSITE_TARGET`（§2.4）。
 
-> ⚠️ **残課題（重要）**: 保存先が同一ホスト内であるため、**ホスト障害時には
-> バックアップごと失われる**。外部ストレージ（NAS / オブジェクトストレージ）への
-> 退避と RPO/RTO の決定が必要。これは未決定事項であり、本番運用可の判断には
-> 別途の承認を要する。
+### 1.1 RPO / RTO（目標）
+
+| 指標 | 目標 | 根拠・実測 |
+|---|---|---|
+| **RPO（目標復旧時点）** | **24 時間** | 一次バックアップが日次 03:40、オフサイトが 04:10。最大 24 時間分の書込を失う |
+| **RTO（目標復旧時間）** | **2 時間** | 最新 dump の復元訓練は**数十秒**（10 テーブル / 数万行）。DB 再作成・接続切替・検証を含めても 2 時間以内を目標とする |
+| オフサイト検知 | 日次 1 回 | 転送失敗は `OnFailure=` で通知（通知先設定時） |
+| 復元訓練 | 月 1 回（§6） | 自動化済み。件数不一致は exit 1 |
 
 ## 2. DB 論理バックアップ
 
@@ -82,6 +101,56 @@ python3 scripts/db_backup.py --dest /mnt/nas/gcac-backup --keep 30
 `scripts/db_backup.py` は既定で `/usr/lib/postgresql/16/bin` の組を使う。
 サーバをメジャーアップグレードしたら `CATALOG_PG_BINDIR` を合わせること。
 
+### 2.4 オフサイト退避（別障害ドメイン）
+
+`scripts/backup_offsite.sh` は、最新の dump を「別の障害ドメイン」へコピーする。
+同一ホスト内の一次バックアップだけでは、ホスト障害でバックアップごと失われる。
+
+```bash
+# 計画確認（転送しない・リモートにも触らない）
+./scripts/backup_offsite.sh --dry-run
+
+# 実行（既定: 別物理ディスク /dev/sda1）
+./scripts/backup_offsite.sh
+
+# 明示的に転送先を指定
+CATALOG_OFFSITE_TARGET=local:/mnt/storage/backups-staging/global-civil-api-catalog \
+  ./scripts/backup_offsite.sh
+```
+
+| 項目 | 内容 |
+|---|---|
+| 転送方式 | `local:/abs/path` → `rsync -a`（削除なしの追加コピー） / `rclone:<remote>:<path>` → `rclone copy` |
+| 検証 | (1) ソースの `.sha256` sidecar と実ファイルを突合 (2) 転送先から読み戻して sha256 を再計算 (3) 転送先 dump に `pg_restore --list` |
+| 失敗時 | exit 1。systemd unit 経由なら `OnFailure=global-civil-api-catalog-alert@%N.service` が Webhook 通知（未設定なら静かにスキップ） |
+| 終了コード | 0=成功 / 1=転送・検証失敗 / 2=設定エラー（scheme 不正・転送先未設定） |
+| 保持 | 転送先の削除は行わない（転送元にある dump を追加するだけ） |
+
+**2026-12-07 実測（このホスト）**:
+
+```text
+source : ~/backups/global-civil-api-catalog/gcac-20261207-142505.dump (32,723 bytes)
+target : local:/mnt/storage/backups-staging/global-civil-api-catalog
+sha256 : 27aff97810fc29bd37015c3cae36a7fc7b9bc140a12a4b9afc6b8b01dafab824（一致）
+archive: 11 table data entr(ies) readable (pg_restore --list)
+転送先: 10 世代 / 364 KiB（2026-12-07 00:04 JST 時点）
+```
+
+#### クラウド退避の選択肢（書込は Lead 承認後）
+
+ホストの rclone remote は以下（2026-12-07 実測）。
+
+| remote | 状態 | 用途 |
+|---|---|---|
+| `minio:` | `rsp-audit` bucket のみ可視 | 監査データ用。GCAC の書込先として使えるか要確認 |
+| `r2:` | `AccessDenied`（list 不可） | Cloudflare R2。トークン権限の付与が必要 |
+| `storage:` | ローカル | オフサイトにならない（同一ホスト） |
+
+`~/.config/global-civil-api-catalog/offsite-backup.conf` の
+`CATALOG_OFFSITE_TARGET` を `rclone:<remote>:<path>` に変えるだけで切り替えられる
+（`deploy/offsite-backup.conf.example` 参照）。**クラウドへの書込は Lead 承認まで
+行わない**（既定は local のまま）。
+
 ## 3. リストア手順（実測済み）
 
 ### 3.1 検証用DBへの復元（推奨・非破壊）
@@ -121,6 +190,41 @@ pg_restore --clean --if-exists --no-owner --no-privileges \
 rollback・検証方法を明記）の承認後に、**事前に §3.1 で復元テスト済みの手順のみ**
 実行する。
 
+### 3.3 復元訓練の自動化（`scripts/restore_drill.sh`）
+
+月 1 回の非破壊訓練を 1 コマンド化したもの。最新 dump を**専用のスクラッチDB**
+へ復元し、本番DB（読み取りのみ）と件数を突き合わせる。
+
+```bash
+# 計画確認（DBは作成しない）
+./scripts/restore_drill.sh --dry-run
+
+# 実行（成功時はスクラッチDBを削除）
+./scripts/restore_drill.sh
+
+# 調査用に残す / 明示 dump を指定
+./scripts/restore_drill.sh --keep
+./scripts/restore_drill.sh --dump ~/backups/global-civil-api-catalog/gcac-20261207-142505.dump
+```
+
+| 安全弁 | 内容 |
+|---|---|
+| DB名 | `gcac_restore` で始まる名前のみ許可（誤爆防止）。本番DB名と同一なら exit 2 |
+| 本番DB | `count(*)` と `alembic_version` の読み取りのみ。書込まない |
+| 比較対象 | public 全テーブル（`spatial_ref_sys` を除く）+ `alembic_version` |
+| 失敗時 | exit 1。スクラッチDBは調査用に残す（成功時のみ自動削除） |
+
+**2026-12-07 実測（このホスト）**: `gcac-20261207-142505.dump` →
+`gcac_restore_drill` へ復元し、10 テーブルすべて件数一致。
+
+```text
+ok alembic_version 1 / audit_log 39 / auth_requests 0 / catalog_entries 50
+ok catalog_entry_versions 0 / entry_workflow 50 / local_users 1 / sessions 0
+ok verification_results 30 / webhook_subscriptions 5
+ok alembic_version 20260906_08
+OK: 復元訓練 成功 — tables=10 alembic=20260906_08 (all counts matched)
+```
+
 ## 4. 復旧シナリオ
 
 | シナリオ | 復旧手段 | 確認事項 |
@@ -134,19 +238,24 @@ rollback・検証方法を明記）の承認後に、**事前に §3.1 で復元
 
 ## 5. 残課題（未解決・要判断）
 
-1. **本番 api.env の DB 接続先が稼働していない**（Neon のパスワード失効）。
-   api_v1 を復旧するには、ローカル PostgreSQL（`global_civil_api_catalog`）へ
-   切り替えて `systemctl --user restart global-civil-api-catalog-api` するか、
-   Neon の現行資格情報を再取得する。**どちらを正とするかは運用判断が必要**。
-   背景: README は「Neon PostgreSQL」、`docs/operations.md` は Linux 移行を記載しており、
-   記述が一致していない。
-2. **オフサイト退避**（§1 の ⚠️）と RPO/RTO の決定。
-3. バックアップの**復元訓練の定期化**（§6）と、失敗時の通知
-   （現状は systemd の failed 状態と journal のみ。他プロジェクトのような
-   通知 unit は未設定）。
+1. **クラウド退避は未承認**。既定は別物理ディスク（`/dev/sda1`）で、同一ホスト
+   障害には強いが、ホスト消失・拠点災害には弱い。`rclone r2:` は `AccessDenied`、
+   `minio:` は `rsp-audit` bucket のみ可視のため、**書込先の決定と Lead 承認**が
+   必要（承認後は `offsite-backup.conf` の1行変更で切替可能。§2.4）。
+2. **オフサイト側の世代管理・容量監視は未実装**。現状は転送元の dump を追加
+   コピーするのみで、転送先の削除・保持ポリシーは無い。`/mnt/storage` は
+   2026-12-07 時点で 66% 使用（9.1T 中 6.0T）。容量監視は別途追加する。
+3. **本番DBへの破壊的リストア訓練は未実施**。§3.1 / §3.3 の非破壊訓練のみで、
+   本番DBへの `pg_restore --clean` は Approval PR（対象・影響・backup・rollback・
+   検証方法）の承認後に限る。
+4. **通知先が未設定**（`CATALOG_ALERT_WEBHOOK_URL`）。設定されるまで、オフサイト
+   失敗は journal と systemd の failed 状態でしか分からない。
 
 ## 6. 定期訓練
 
-- 月1回: §3.1 の non-destructive 復元検証を実施し、件数一致を記録する。
+- 月1回: `./scripts/restore_drill.sh` を実行し、件数一致を記録する（§3.3）。
+  手順の詳細は不要になった（自動化済み）が、**結果は Issue か reports/handoff/ に残す**。
 - 四半期1回: 誤削除 → 版復元 → 承認フローの通し確認。
+- バックアップ・オフサイトの失敗通知が実際に届くことを四半期に1回確認する
+  （Webhook 未設定なら設定を検討）。
 - 復旧訓練の結果は `reports/handoff/` または Issue に記録し、手順の陳腐化を防ぐ。

@@ -1,0 +1,18 @@
+[Unit]
+Description=Global Civil API Catalog daily offsite backup timer (04:10 JST)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/backup-restore.md
+# 03:40 JST の db-backup の 30 分後。同日の dump が確実に存在する時刻に置く。
+# 同ホスト他プロジェクトのバックアップ帯（23:30 / 03:10 / 03:15 / 03:30 / 03:40）
+# とは重ならない。
+
+[Timer]
+OnCalendar=*-*-* 04:10:00
+# ホスト停止等で実行できなかった場合は、次回起動直後に1回だけ追い実行する
+Persistent=true
+# 同時刻の他ジョブとの衝突を避けるため多少の遅延を許容する
+RandomizedDelaySec=120
+AccuracySec=1min
+Unit=global-civil-api-catalog-offsite-backup.service
+
+[Install]
+WantedBy=timers.target

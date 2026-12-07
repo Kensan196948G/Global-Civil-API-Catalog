@@ -1,0 +1,19 @@
+# Global Civil API Catalog オフサイト退避の設定（任意）。
+#
+# 配置先: ~/.config/global-civil-api-catalog/offsite-backup.conf
+#   mkdir -p ~/.config/global-civil-api-catalog
+#   cp deploy/offsite-backup.conf.example ~/.config/global-civil-api-catalog/offsite-backup.conf
+#   chmod 600 ~/.config/global-civil-api-catalog/offsite-backup.conf
+#
+# unit は EnvironmentFile=-%h/.config/global-civil-api-catalog/offsite-backup.conf を
+# 参照する。このファイルが無い場合はスクリプト既定値で動作する。
+#
+# 既定（別物理ディスク /dev/sda1）:
+#CATALOG_OFFSITE_TARGET=local:/mnt/storage/backups-staging/global-civil-api-catalog
+#
+# クラウドへ切り替える場合（※ Lead 承認まで書込しない）:
+#   rclone の remote 名はホストの rclone config に依存する。本ホストでは
+#   `rclone listremotes` で minio:（rsp-audit のみ可視）/ r2:（AccessDenied）/
+#   storage:（ローカル）が定義されている。書込権限の確認後に有効化する。
+#CATALOG_OFFSITE_TARGET=rclone:minio:rsp-audit/gcac-backups
+#CATALOG_OFFSITE_TARGET=rclone:r2:gcac-backups
