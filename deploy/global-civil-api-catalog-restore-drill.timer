@@ -1,0 +1,17 @@
+[Unit]
+Description=Global Civil API Catalog monthly restore drill timer (1st 04:30 JST)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/backup-restore.md
+# 毎月1日 04:30 JST。同日 03:40 の一次バックアップと 04:10 のオフサイト退避の後。
+# 復元訓練は本番DBを書き換えない（スクラッチDBのみ）が、負荷を避けるため
+# バックアップ帯の直後に置く。
+# Persistent=true: ホスト停止で実行できなかった場合は次回起動直後に1回追い実行する。
+
+[Timer]
+OnCalendar=*-*-01 04:30:00
+Persistent=true
+RandomizedDelaySec=600
+AccuracySec=1min
+Unit=global-civil-api-catalog-restore-drill.service
+
+[Install]
+WantedBy=timers.target

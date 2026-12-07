@@ -1,0 +1,24 @@
+[Unit]
+Description=Global Civil API Catalog monthly restore drill (scratch DB, read-only on production)
+Documentation=file:///home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog/docs/backup-restore.md
+# 2026-12-08 追加（Batch 3）。RPO/RTO を「定義しただけ」で終わらせず、
+# 最新 dump から実際に復元できることを月次で確認する。本番DBへは count(*) と
+# alembic_version の読み取りのみ。スクラッチDBは成功時に自動削除される。
+# 失敗時は OnFailure= で通知経路へ入る（通知先未設定なら静かにスキップ）。
+OnFailure=global-civil-api-catalog-alert@%N.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/kensan/Projects/Mirai-Admin-Platform/Global-Civil-API-Catalog
+ExecStart=/usr/bin/bash scripts/restore_drill.sh
+SyslogIdentifier=gcac-restore-drill
+# 数十MBのdump復元＋全テーブル件数比較。余裕を見て30分。
+TimeoutStartSec=1800
+NoNewPrivileges=yes
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

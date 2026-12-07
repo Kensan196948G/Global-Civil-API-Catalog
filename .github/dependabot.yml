@@ -4,3 +4,15 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  # Runtime/dependency updates for the FastAPI + SQLAlchemy layer. The lock
+  # file is regenerated on purpose (see requirements-lock.txt header), so
+  # group the bump into one PR instead of a flood of transitive updates.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      python-runtime:
+        patterns:
+          - "*"

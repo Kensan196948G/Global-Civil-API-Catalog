@@ -253,9 +253,13 @@ OK: 復元訓練 成功 — tables=10 alembic=20260906_08 (all counts matched)
 
 ## 6. 定期訓練
 
-- 月1回: `./scripts/restore_drill.sh` を実行し、件数一致を記録する（§3.3）。
-  手順の詳細は不要になった（自動化済み）が、**結果は Issue か reports/handoff/ に残す**。
+- **月次（自動）**: `global-civil-api-catalog-restore-drill.timer` が毎月1日 04:30 JST に
+  `scripts/restore_drill.sh` を実行する（2026-12-08 追加 / Batch 3）。本番DBは `count(*)` の
+  読み取りのみで、成功時はスクラッチDBを自動削除、失敗時は調査用に残して `OnFailure=` で通知する。
+  結果は `journalctl --user -t gcac-restore-drill` で確認できる。
+- **手動での再実行**: `bash scripts/restore_drill.sh`（`--dry-run` / `--keep` あり）。
+  結果は Issue か `reports/quality/` に残す。
 - 四半期1回: 誤削除 → 版復元 → 承認フローの通し確認。
-- バックアップ・オフサイトの失敗通知が実際に届くことを四半期に1回確認する
+- バックアップ・オフサイト・復元訓練の失敗通知が実際に届くことを四半期に1回確認する
   （Webhook 未設定なら設定を検討）。
-- 復旧訓練の結果は `reports/handoff/` または Issue に記録し、手順の陳腐化を防ぐ。
+- 復旧訓練の結果は `reports/quality/` または Issue に記録し、手順の陳腐化を防ぐ。

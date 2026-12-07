@@ -6,6 +6,7 @@ import pytest
 from web.server import (
     DESIGN_HTML_PATH,
     ROOT,
+    CatalogHTTPServer,
     category_counts,
     detect_lan_ip,
     filter_catalog,
@@ -375,3 +376,13 @@ def test_manage_js_wires_rbac_api() -> None:
     # authoritative. The manage table escapes every dynamic value.
     assert "hasRole" in js
     assert "escapeHtml(item.id)" in js
+
+
+def test_http_server_accept_queue_tolerates_bursts() -> None:
+    """The accept queue must be far above socketserver's default of 5.
+
+    Measured before the fix: 10 concurrent clients produced 66% connection
+    errors (kernel reset) while 5 concurrent clients passed. This is an
+    invariant on the production server class, not a functional detail.
+    """
+    assert CatalogHTTPServer.request_queue_size >= 128
