@@ -1,1 +1,51 @@
-[]
+[
+  {
+    "api_id": "GSI-TILE-STD-001",
+    "type": "response_time_degraded",
+    "message": "GSI-TILE-STD-001: response_time_ms degraded from 26 to 84",
+    "previous_response_time_ms": 26,
+    "current_response_time_ms": 84
+  },
+  {
+    "api_id": "GSI-TILE-PHOTO-001",
+    "type": "response_time_degraded",
+    "message": "GSI-TILE-PHOTO-001: response_time_ms degraded from 20 to 90",
+    "previous_response_time_ms": 20,
+    "current_response_time_ms": 90
+  },
+  {
+    "api_id": "JMA-FORECAST-001",
+    "type": "response_time_degraded",
+    "message": "JMA-FORECAST-001: response_time_ms degraded from 256 to 1129",
+    "previous_response_time_ms": 256,
+    "current_response_time_ms": 1129
+  },
+  {
+    "api_id": "JMA-AMEDAS-001",
+    "type": "response_time_degraded",
+    "message": "JMA-AMEDAS-001: response_time_ms degraded from 56 to 160",
+    "previous_response_time_ms": 56,
+    "current_response_time_ms": 160
+  },
+  {
+    "api_id": "JMA-WARNING-001",
+    "type": "response_time_degraded",
+    "message": "JMA-WARNING-001: response_time_ms degraded from 27 to 135",
+    "previous_response_time_ms": 27,
+    "current_response_time_ms": 135
+  },
+  {
+    "api_id": "NOAA-NWS-001",
+    "type": "response_time_degraded",
+    "message": "NOAA-NWS-001: response_time_ms degraded from 27 to 188",
+    "previous_response_time_ms": 27,
+    "current_response_time_ms": 188
+  },
+  {
+    "api_id": "USGS-WATER-001",
+    "type": "response_time_degraded",
+    "message": "USGS-WATER-001: response_time_ms degraded from 4303 to 8175",
+    "previous_response_time_ms": 4303,
+    "current_response_time_ms": 8175
+  }
+]
