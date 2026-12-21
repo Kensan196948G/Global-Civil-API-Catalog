@@ -1,1 +1,45 @@
-[]
+[
+  {
+    "api_id": "GSI-TILE-STD-001",
+    "type": "response_time_degraded",
+    "message": "GSI-TILE-STD-001: response_time_ms degraded from 26 to 165",
+    "previous_response_time_ms": 26,
+    "current_response_time_ms": 165
+  },
+  {
+    "api_id": "GSI-TILE-PHOTO-001",
+    "type": "response_time_degraded",
+    "message": "GSI-TILE-PHOTO-001: response_time_ms degraded from 20 to 43",
+    "previous_response_time_ms": 20,
+    "current_response_time_ms": 43
+  },
+  {
+    "api_id": "JMA-AMEDAS-001",
+    "type": "response_time_degraded",
+    "message": "JMA-AMEDAS-001: response_time_ms degraded from 56 to 184",
+    "previous_response_time_ms": 56,
+    "current_response_time_ms": 184
+  },
+  {
+    "api_id": "JMA-WARNING-001",
+    "type": "response_time_degraded",
+    "message": "JMA-WARNING-001: response_time_ms degraded from 27 to 163",
+    "previous_response_time_ms": 27,
+    "current_response_time_ms": 163
+  },
+  {
+    "api_id": "NOAA-NWS-001",
+    "type": "response_time_degraded",
+    "message": "NOAA-NWS-001: response_time_ms degraded from 27 to 441",
+    "previous_response_time_ms": 27,
+    "current_response_time_ms": 441
+  },
+  {
+    "api_id": "USGS-WATER-001",
+    "type": "result_regression",
+    "message": "USGS-WATER-001: result regressed from success to failure",
+    "previous_result": "success",
+    "current_result": "failure",
+    "current_note": "live verification failed"
+  }
+]
