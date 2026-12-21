@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
       <meta name="csrf_field_name" content="_csrf_token" />
-      <meta name="_csrf_token" content="ImQwMDhmNjg2ZmY0MGVmZTNlYzM0Yzg3NjBkOTdkMTliZTNkMGFkODci.axYVrQ.ps_rdpV4_dIoD0PJw4Q1ATwQZ0I" />
+      <meta name="_csrf_token" content="IjRlNDRkZWNjZTA3ZDdkMTc3MDYwNDcwNzcxN2E2NTFmZTNkMWVmMDgi.ayiKRQ.0J4CpjI9-2asQv9BttmsxPB2d4Y" />
 
       <meta name="generator" content="ckan 2.11.4" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -387,7 +387,7 @@ https://www.mlit.go.jp/plateau/
   
     <p class="description">
       
-        2026-05-25 17:48:27.099922
+        2026-12-18 01:03:09.388778
       
     </p>
   
@@ -476,7 +476,7 @@ https://www.mlit.go.jp/plateau/
   
     <p class="description">
       
-        2026-11-28 01:03:16.340960
+        2026-12-18 01:03:09.388778
       
     </p>
   
@@ -832,7 +832,7 @@ https://www.mlit.go.jp/plateau/
   
     <p class="description">
       
-        2026-11-28 01:03:16.340960
+        2026-12-19 01:03:20.758542
       
     </p>
   
@@ -937,8 +937,8 @@ https://www.mlit.go.jp/plateau/
             <th scope="row" class="dataset-label">最終更新</th>
             <td class="dataset-details">
                 
-<span class="automatic-local-datetime" data-datetime="2026-11-27T16:03:18+0000">
-    11月 27, 2026, 16:03 (UTC)
+<span class="automatic-local-datetime" data-datetime="2026-12-18T16:03:20+0000">
+    12月 18, 2026, 16:03 (UTC)
 </span>
             </td>
           </tr>
