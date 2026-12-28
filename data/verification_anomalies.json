@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "api_id": "GSI-TILE-STD-001",
+    "type": "response_time_degraded",
+    "message": "GSI-TILE-STD-001: response_time_ms degraded from 26 to 205",
+    "previous_response_time_ms": 26,
+    "current_response_time_ms": 205
+  },
+  {
+    "api_id": "JMA-FORECAST-001",
+    "type": "response_time_degraded",
+    "message": "JMA-FORECAST-001: response_time_ms degraded from 256 to 523",
+    "previous_response_time_ms": 256,
+    "current_response_time_ms": 523
+  },
+  {
+    "api_id": "JMA-AMEDAS-001",
+    "type": "response_time_degraded",
+    "message": "JMA-AMEDAS-001: response_time_ms degraded from 56 to 196",
+    "previous_response_time_ms": 56,
+    "current_response_time_ms": 196
+  },
+  {
+    "api_id": "USGS-WATER-001",
+    "type": "response_time_degraded",
+    "message": "USGS-WATER-001: response_time_ms degraded from 4303 to 8139",
+    "previous_response_time_ms": 4303,
+    "current_response_time_ms": 8139
+  }
+]

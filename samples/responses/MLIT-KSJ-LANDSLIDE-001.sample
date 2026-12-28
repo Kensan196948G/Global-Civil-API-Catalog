@@ -422,13 +422,26 @@
       <p>このページに表示している「使用許諾条件」はそのデータの最新版のものとなります。旧版では使用許諾条件が異なることがありますので、必ず使用する版の使用許諾条件をご確認ください。</p>
 
       <div class="card-panel cyan darken-1 contents-card__index">
-        <span class="white-text" id="contents-tile__new">新着データ（2026年10月時点）</span>
+        <span class="white-text" id="contents-tile__new">新着データ（2026年11月時点）</span>
       </div>
 
       <div class="row">
         <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A31a-2025.html">
+          <a href="../ksj/gml/datalist/KsjTmplt-G09-2025.html">
             <span class="new badge red badge__ksj-new"></span>
+            <div class="card contents-card_main hoverable">
+              <div class="card-image waves-effect waves-block waves-light">
+                <img src="">
+              </div>
+              <div class="card-content">
+                <span class=" grey-text text-darken-4 ksj-card_text">0次谷等AI抽出情報</span>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col s6 m4 l3">
+          <a href="../ksj/gml/datalist/KsjTmplt-A31a-2025.html">
+            <!-- <span class="new badge red badge__ksj-new"></span> -->
             <div class="card contents-card_main hoverable">
               <div class="card-image waves-effect waves-block waves-light">
                 <img src="">
@@ -441,7 +454,7 @@
         </div>
         <div class="col s6 m4 l3">
           <a href="../ksj/gml/datalist/KsjTmplt-L02-2026.html">
-            <span class="new badge red badge__ksj-new"></span>
+            <!-- <span class="new badge red badge__ksj-new"></span> -->
             <div class="card contents-card_main hoverable">
               <div class="card-image waves-effect waves-block waves-light">
                 <img src="">
@@ -465,189 +478,6 @@
             </div>
           </a>
         </div>
-        <!-- <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A03-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">三大都市圏計画区域データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A45-2024.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">国有林野データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A33-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">土砂災害警戒区域データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A51-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">雨水出水（内水）浸水想定データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A53-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">多段階浸水想定データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-N02-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">鉄道データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-N05-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">鉄道時系列データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-S12-2024.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">駅別乗降客数データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-N06-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">高速道路時系列データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-N03-2026.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">行政区域データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-A56-2025.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">宅地造成等工事規制区域・特定盛土等規制区域データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-N13-2024.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">道路データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-        <div class="col s6 m4 l2">
-          <a href="../ksj/gml/datalist/KsjTmplt-G09-2026.html">
-           <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">0次谷等AI抽出情報データ</span>
-              </div>
-            </div>
-          </a>
-        </div>
-
-        <div class="col s6 m4 l3">
-          <a href="../ksj/gml/datalist/KsjTmplt-L01-2026.html">
-            <span class="new badge red badge__ksj-new"></span>
-            <div class="card contents-card_main hoverable">
-              <div class="card-image waves-effect waves-block waves-light">
-                <img src="">
-              </div>
-              <div class="card-content">
-                <span class=" grey-text text-darken-4 ksj-card_text">地価公示データ</span>
-              </div>
-            </div>
-          </a> 
-      </div> -->
       </div>
 
       <div class="card-panel cyan darken-1 contents-card__index">
@@ -1059,18 +889,20 @@
                         </li>
                       </ul>
                     </div>
-                    <!-- <div class="col s6">
+
+                    <div class="col s6">
                       <ul class="collection">
                         <li class="collection-item">
                           <span class="new badge red badge__ksj-new"></span>
-                          <a href="./gml/datalist/KsjTmplt-G09-2026.html">
+                          <a href="./gml/datalist/KsjTmplt-G09-2025.html">
                             &emsp;&emsp;&emsp;0次谷等AI抽出情報（ポリゴン）
                           </a>
                           <i class="iconset material-icons green-text">stop</i>
                           <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
                         </li>
                       </ul>
-                    </div> -->
+                    </div>
+
                   </div>
                   <div class="row paddingAll">
                     <div class="card-panel blue lighten-1">
@@ -1204,9 +1036,9 @@
                     <div class="col s6">
                       <ul class="collection">
                         <li class="collection-item">
-                          <span class="new badge red badge__ksj-new"></span>
+                          <!-- <span class="new badge red badge__ksj-new"></span> -->
                           <a href="./gml/datalist/KsjTmplt-L02-2026.html">
-                            &emsp;&emsp;&emsp;都道府県地価調査（ポイント）
+                            都道府県地価調査（ポイント）
                           </a>
                           <i class="iconset material-icons green-text">stop</i>
                           <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
@@ -1358,4 +1190,145 @@
                           </a>
                           <i class="iconset material-icons green-text">stop</i>
                           <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
-                        </li>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="row paddingAll">
+                    <div class="card-panel blue lighten-1">
+                      <span class="white-text" id="collapsible-body__toshikeikaku">
+                        都市計画決定情報
+                      </span>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <!-- <span class="new badge red badge__ksj-new"></span> -->
+                          <a href="./gml/datalist/KsjTmplt-A55-2024.html">
+                            都市計画決定情報（ポリゴン）</a>
+                          <i class="iconset material-icons green-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A09.html">
+                            都市地域（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons green-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A29-2019.html">
+                            用途地域（ポリゴン）（2022年度以前のデータ）
+                          </a>
+                          <i class="iconset material-icons yellow-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0（一部制限）</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A50-2020.html">
+                            立地適正化計画区域（ポリゴン）（2022年度以前のデータ）
+                          </a>
+                          <i class="iconset material-icons yellow-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0（一部制限）</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A42.html">
+                            歴史的風土保存区域（ポリゴン）（2022年度以前のデータ）
+                          </a>
+                          <i class="iconset material-icons green-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-P13.html">
+                            都市公園（ポイント）（2022年度以前のデータ）
+                          </a>
+                          <i class="iconset material-icons red-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_02.html">非商用</a>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div class="row paddingAll">
+                    <div class="card-panel blue lighten-1">
+                      <span class="white-text" id="collapsible-body__daitoshiken">
+                        大都市圏・条件不利地域
+                      </span>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <!-- <span class="new badge red badge__ksj-new"></span> -->
+                          <a href="./gml/datalist/KsjTmplt-A03-2025.html">
+                            三大都市圏計画区域（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons green-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <!-- <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A03.html">
+                            三大都市圏計画区域（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons green-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_01.html">CC_BY_4.0</a>
+                        </li>
+                      </ul>
+                    </div> -->
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A17-2017.html">
+                            過疎地域（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons blue-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_02.html">商用可</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A24-2016.html">
+                            振興山村（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons blue-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/agreement_02.html">商用可</a>
+                        </li>
+                      </ul>
+                    </div>
+                    <div class="col s6">
+                      <ul class="collection">
+                        <li class="collection-item">
+                          <a href="./gml/datalist/KsjTmplt-A25-2016.html">
+                            特定農山村地域（ポリゴン）
+                          </a>
+                          <i class="iconset material-icons blue-text">stop</i>
+                          <a href="https://nlftp.mlit.go.jp/ksj/other/
